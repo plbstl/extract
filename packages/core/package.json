@@ -9,6 +9,7 @@
   "scripts": {
     "test": "vitest run",
     "lint": "oxlint",
+    "format": "oxfmt",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {},
