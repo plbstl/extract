@@ -1,14 +1,18 @@
-import { db } from "@workspace/db"
+import { createNodeRedisClient, Queue, RedisConnection } from "bullmq"
 import { createClient } from "redis"
 
 import { loadEnv } from "#lib/env.ts"
+import { EXTRACTION_QUEUE } from "@workspace/core"
+import { db } from "@workspace/db"
 import { createApp } from "./app.ts"
 
 const env = loadEnv()
 
 const redis = createClient({ url: env.REDIS_URL })
-redis.on("error", (err) => console.log("Redis Client Error", err))
 await redis.connect()
+
+RedisConnection.clientFactory = () => createNodeRedisClient(redis)
+const queue = new Queue(EXTRACTION_QUEUE)
 
 const app = createApp({
   checks: {
@@ -24,7 +28,7 @@ const server = app.listen(env.PORT, () =>
 
 async function shutdown() {
   server.close()
-  await Promise.allSettled([redis.close(), db.close()])
+  await Promise.allSettled([queue.close(), redis.close(), db.close()])
   process.exit(0)
 }
 process.on("SIGTERM", shutdown)

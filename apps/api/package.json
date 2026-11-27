@@ -17,6 +17,7 @@
   "dependencies": {
     "@workspace/core": "workspace:*",
     "@workspace/db": "workspace:*",
+    "bullmq": "6.7.10",
     "express": "5.3.0",
     "redis": "6.4.0",
     "zod": "4.6.7"
