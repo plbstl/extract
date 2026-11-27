@@ -14,8 +14,8 @@
   },
   "dependencies": {},
   "devDependencies": {
-    "@types/node": "26.6.11",
+    "@types/node": "catalog:",
     "@workspace/config": "workspace:*",
-    "vitest": "5.1.2"
+    "vitest": "catalog:"
   }
 }

@@ -19,7 +19,7 @@
   },
   "devDependencies": {
     "@prisma/cli-engine": "0.10.4",
-    "@types/node": "26.6.11",
+    "@types/node": "catalog:",
     "@workspace/config": "workspace:*",
     "prisma": "8.0.0-rc.35"
   }
