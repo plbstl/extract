@@ -8,7 +8,8 @@
     "lint": "turbo lint",
     "format": "turbo format",
     "typecheck": "turbo typecheck",
-    "test": "turbo test"
+    "test": "turbo test",
+    "infra": "docker compose up --detach --wait postgres redis"
   },
   "devDependencies": {
     "oxfmt": "0.80.0",
