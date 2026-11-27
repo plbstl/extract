@@ -4,3 +4,14 @@ packages:
 
 allowBuilds:
   esbuild: true
+
+permissions:
+  "@prisma/orm-postgres":
+    skills: true
+  prisma:
+    skills: true
+
+skills:
+  dirs:
+    - .agents/skills
+    - .claude/skills
