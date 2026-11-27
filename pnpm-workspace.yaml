@@ -4,6 +4,7 @@ packages:
 
 allowBuilds:
   esbuild: true
+  msgpackr-extract: true
 
 permissions:
   "@prisma/orm-postgres":
