@@ -9,7 +9,8 @@ services:
       interval: 2s
       retries: 30
 
-  # no persistence
+  # No persistence, on purpose: every restart is also a flush, so the restart
+  # test and the FLUSHALL test exercise the same recovery path.
   redis:
     image: redis:8-alpine
     command: ["redis-server", "--save", "", "--appendonly", "no"]
@@ -18,6 +19,47 @@ services:
       test: ["CMD", "redis-cli", "ping"]
       interval: 2s
       retries: 30
+
+  # Applies the committed migrations, then seeds version 1 of each fixture.
+  migrate:
+    build: { context: ., target: app }
+    image: extract-app
+    command: ["sh", "-c", "pnpm --filter @workspace/db db:migrate && pnpm --filter @workspace/db db:seed"]
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/app
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    image: extract-app
+    command: ["node", "apps/api/src/main.ts"]
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/app
+      REDIS_URL: redis://redis:6379
+      PORT: "3001"
+    ports: ["3001:3001"]
+    restart: unless-stopped
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  worker:
+    image: extract-app
+    command: ["node", "apps/worker/src/main.ts"]
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/app
+      REDIS_URL: redis://redis:6379
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-sonnet-5-5}
+    restart: unless-stopped
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  web:
+    build: { context: ., target: web }
+    ports: ["8080:80"]
+    depends_on: [api]
 
 volumes:
   pgdata:
