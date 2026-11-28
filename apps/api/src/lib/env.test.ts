@@ -17,6 +17,6 @@ describe("loadEnv", () => {
   })
 
   it("rejects a PORT that is not an integer", () => {
-    expect(() => loadEnv({ ...base, PORT: "http" })).toThrow()
+    expect(() => loadEnv({ ...base, PORT: "http" })).toThrow(/PORT/)
   })
 })

@@ -73,9 +73,9 @@ describe("decideCarryOver on the revised invoice", () => {
     const changed = decisions
       .filter((d) => d.change === "changed")
       .map((d) => d.field)
-    expect(changed.sort()).toEqual(["due_date", "total_amount"])
+    expect(changed.toSorted()).toEqual(["due_date", "total_amount"])
     const carried = decisions.filter((d) => d.carry).map((d) => d.carry!.id)
-    expect(carried.sort()).toEqual([1, 2, 4])
+    expect(carried.toSorted((a, b) => a - b)).toEqual([1, 2, 4])
     expect(decisions.every((d) => d.previousValueId !== null)).toBe(true)
   })
 

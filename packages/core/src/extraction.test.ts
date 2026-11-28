@@ -7,7 +7,7 @@ describe("extraction prompt and schema", () => {
   it("requires every expected field in the model's output", () => {
     const schema = outputSchema("market_report")
     const fields = EXPECTED_FIELDS.market_report.map((f) => f.field)
-    expect(Object.keys(schema.shape).sort()).toEqual([...fields].sort())
+    expect(Object.keys(schema.shape).toSorted()).toEqual(fields.toSorted())
     const missingOne = Object.fromEntries(
       fields.slice(1).map((f) => [f, { value: null, quote: null, reason: "x" }])
     )

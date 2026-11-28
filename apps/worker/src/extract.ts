@@ -1,4 +1,4 @@
-import Anthropic from "@anthropic-ai/sdk"
+import Anthropic, { APIError } from "@anthropic-ai/sdk"
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod"
 
 import {
@@ -66,7 +66,7 @@ export function claudeExtractor(options: {
       return { prompt, response, fields: response.parsed_output, error: null }
     } catch (err) {
       if (signal.aborted) throw err
-      if (err instanceof Anthropic.APIError) {
+      if (err instanceof APIError) {
         return {
           prompt,
           response: null,

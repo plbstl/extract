@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs"
 import request from "supertest"
 import { afterAll, beforeEach, describe, expect, it } from "vitest"
 
+import type { DocumentView, UploadResult } from "@workspace/core/api"
 import {
   claim,
   commitExtraction,
@@ -62,12 +63,11 @@ async function extract(versionId: string) {
 
 async function extractedInvoice() {
   const res = await upload("/documents", fixture("invoice-001"))
-  await extract(res.body.version.id)
-  const view = await request(app).get(`/documents/${res.body.documentId}`)
-  return {
-    documentId: res.body.documentId as string,
-    values: view.body.values as { id: string; field: string }[],
-  }
+  const uploaded: UploadResult = res.body
+  await extract(uploaded.version.id)
+  const view = await request(app).get(`/documents/${uploaded.documentId}`)
+  const { values }: DocumentView = view.body
+  return { documentId: uploaded.documentId, values }
 }
 
 beforeEach(async () => {

@@ -25,10 +25,10 @@ const upload = multer({
 })
 
 // Manifest ids (doc-invoice-001) and UUIDs; anything else is a 400, never a 500.
-const id = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/)
-const documentParams = z.object({ id })
+const idParam = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/)
+const documentParams = z.object({ id: idParam })
 const versionParams = z.object({
-  id,
+  id: idParam,
   number: z.coerce.number().int().positive(),
 })
 const uploadBody = z.object({
@@ -70,6 +70,25 @@ function pdfOf(req: Request) {
     throw new HttpError(415, "not_a_pdf", "The file is not a PDF.")
   }
   return file
+}
+
+const onError: ErrorRequestHandler = (err, _req, res, _next) => {
+  if (err instanceof z.ZodError) {
+    res.status(400).json({ error: "invalid_request", issues: err.issues })
+  } else if (err instanceof HttpError) {
+    res.status(err.status).json({ error: err.code, message: err.message })
+  } else if (err instanceof multer.MulterError) {
+    const tooLarge = err.code === "LIMIT_FILE_SIZE"
+    res.status(tooLarge ? 413 : 400).json({
+      error: tooLarge ? "file_too_large" : "single_file_only",
+      message: tooLarge
+        ? "PDFs are limited to 10 MB."
+        : "Send exactly one file, in the `file` field.",
+    })
+  } else {
+    console.error(err)
+    res.status(500).json({ error: "internal_error" })
+  }
 }
 
 const sha256 = (bytes: Uint8Array) =>
@@ -214,24 +233,6 @@ export function createApp(deps: { checks: HealthChecks; enqueue?: Enqueue }) {
     })
   })
 
-  const onError: ErrorRequestHandler = (err, _req, res, _next) => {
-    if (err instanceof z.ZodError) {
-      res.status(400).json({ error: "invalid_request", issues: err.issues })
-    } else if (err instanceof HttpError) {
-      res.status(err.status).json({ error: err.code, message: err.message })
-    } else if (err instanceof multer.MulterError) {
-      const tooLarge = err.code === "LIMIT_FILE_SIZE"
-      res.status(tooLarge ? 413 : 400).json({
-        error: tooLarge ? "file_too_large" : "single_file_only",
-        message: tooLarge
-          ? "PDFs are limited to 10 MB."
-          : "Send exactly one file, in the `file` field.",
-      })
-    } else {
-      console.error(err)
-      res.status(500).json({ error: "internal_error" })
-    }
-  }
   app.use(onError)
 
   return app

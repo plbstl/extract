@@ -49,6 +49,6 @@ export function startSweeper(
     }
   }
   void tick()
-  const timer = setInterval(tick, intervalMs)
+  const timer = setInterval(() => void tick(), intervalMs)
   return () => clearInterval(timer)
 }

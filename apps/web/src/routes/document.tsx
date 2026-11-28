@@ -57,11 +57,11 @@ function DocumentText({
   )
   const cuts = [
     ...new Set([0, text.length, ...ranges.flatMap((r) => [r.start, r.end])]),
-  ].sort((a, b) => a - b)
+  ].toSorted((a, b) => a - b)
   return (
     <pre className="font-mono text-xs leading-relaxed whitespace-pre-wrap">
       {cuts.slice(0, -1).map((start, i) => {
-        const end = cuts[i + 1]!
+        const end = cuts[i + 1]
         const covering = ranges.filter((r) => r.start <= start && r.end >= end)
         const piece = text.slice(start, end)
         if (covering.length === 0) return <span key={start}>{piece}</span>
@@ -218,6 +218,7 @@ function ValueCard({
             }}
           >
             <Input
+              // oxlint-disable-next-line jsx-a11y/no-autofocus -- the form opens on the reviewer's click, so focus goes where they asked
               autoFocus
               aria-label="Corrected value"
               type={value.type === "date" ? "date" : "text"}
@@ -336,7 +337,7 @@ function DocumentBody({ view }: { view: DocumentView }) {
   const { progress, version } = view
   const needs = view.values
     .filter((v) => v.status === "pending")
-    .sort((a, b) => attentionOrder(a) - attentionOrder(b))
+    .toSorted((a, b) => attentionOrder(a) - attentionOrder(b))
   const carried = view.values.filter((v) => v.status === "carried_over")
   const done = view.values.filter(
     (v) => v.status === "approved" || v.status === "corrected"

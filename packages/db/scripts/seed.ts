@@ -3,21 +3,12 @@ import { readFile } from "node:fs/promises"
 
 import { isDocumentType } from "@workspace/core"
 
+import manifest from "../../../fixtures/documents.json" with { type: "json" }
 import { db, seedDocument } from "../src/index.ts"
-
-type Manifest = {
-  id: string
-  type: string
-  title: string
-  versions: { version: number; file: string }[]
-}[]
 
 // Version 1 of each fixture, as `queued`. Idempotent, so every `docker compose
 // up` can run it. It never touches Redis: the worker's boot sweep enqueues.
 const fixtures = new URL("../../../fixtures/", import.meta.url)
-const manifest = JSON.parse(
-  await readFile(new URL("documents.json", fixtures), "utf8")
-) as Manifest
 
 const results = await Promise.all(
   manifest.map(async (doc) => {

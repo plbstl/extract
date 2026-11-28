@@ -13,8 +13,10 @@ import { db } from "./prisma/db.ts"
 import { oneOf } from "./rows.ts"
 
 // Bare interpolations infer their codec from the value, which null has none of.
-const text = (value: string | null) => param(value, { codecId: "pg/text@1" })
-const json = (value: unknown) => param(value ?? null, { codecId: "pg/jsonb@1" })
+const textParam = (value: string | null) =>
+  param(value, { codecId: "pg/text@1" })
+const jsonParam = (value: unknown) =>
+  param(value ?? null, { codecId: "pg/jsonb@1" })
 
 // The version state machine (docs/architecture.md §2). Every write a worker makes
 // after its claim carries the fence `id = $v AND attempt = $a AND status = 'extracting'`.
@@ -121,7 +123,7 @@ export async function recordPrompt(
 ): Promise<void> {
   await db.execute(
     db.raw.sql`
-      UPDATE extraction_attempts SET prompt = ${json(prompt)}
+      UPDATE extraction_attempts SET prompt = ${jsonParam(prompt)}
       WHERE version_id = ${versionId} AND attempt = ${attempt}`
       .affectedCount()
       .build()
@@ -226,7 +228,7 @@ export async function commitExtraction(
     await tx.execute(
       tx.raw.sql`
         WITH input AS (
-          SELECT * FROM jsonb_to_recordset(${json(rows)}) AS x(
+          SELECT * FROM jsonb_to_recordset(${jsonParam(rows)}) AS x(
             field text, type text, value text, quote text, gap_reason text,
             previous_value_id text, change text, carry_review_id int,
             carry_action text, carry_value text, carry_note text)
@@ -271,8 +273,8 @@ async function finishAttempt(
   await q.execute(
     q.raw.sql`
       UPDATE extraction_attempts
-      SET outcome = ${outcome}, error = ${text(error)}, finished_at = now(),
-          response = COALESCE(${json(response)}, response)
+      SET outcome = ${outcome}, error = ${textParam(error)}, finished_at = now(),
+          response = COALESCE(${jsonParam(response)}, response)
       WHERE version_id = ${versionId} AND attempt = ${attempt}`
       .affectedCount()
       .build()

@@ -68,5 +68,5 @@ async function stop() {
   await Promise.allSettled([redis.close(), db.close()])
   process.exit(0)
 }
-process.on("SIGTERM", stop)
-process.on("SIGINT", stop)
+process.on("SIGTERM", () => void stop())
+process.on("SIGINT", () => void stop())

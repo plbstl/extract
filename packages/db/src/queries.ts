@@ -24,7 +24,8 @@ import { param } from "@prisma/orm-postgres/relational-core/expression"
 import { db } from "./prisma/db.ts"
 import { oneOf } from "./rows.ts"
 
-const text = (value: string | null) => param(value, { codecId: "pg/text@1" })
+const textParam = (value: string | null) =>
+  param(value, { codecId: "pg/text@1" })
 
 const nullableText = { codecId: "pg/text@1", nullable: true } as const
 const nullableInt = { codecId: "pg/int4@1", nullable: true } as const
@@ -223,7 +224,7 @@ export async function getDocumentView(
               },
       }
     })
-    .sort((a, b) => order.indexOf(a.field) - order.indexOf(b.field))
+    .toSorted((a, b) => order.indexOf(a.field) - order.indexOf(b.field))
 
   const previousExtracted = versions.findLast(
     (v) => v.number < version.number && v.status === "extracted"
@@ -320,7 +321,7 @@ export async function addReview(
     await tx.execute(
       tx.raw.sql`
         INSERT INTO reviews (value_id, action, value, note)
-        VALUES (${valueId}, ${input.action}, ${text(value)}, ${text(note)})`
+        VALUES (${valueId}, ${input.action}, ${textParam(value)}, ${textParam(note)})`
         .affectedCount()
         .build()
     )

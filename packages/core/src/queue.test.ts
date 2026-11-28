@@ -21,6 +21,6 @@ describe("extractionJobId", () => {
 
   it("rejects ids BullMQ cannot store", () => {
     expect(() => extractionJobId("a:b", 0)).toThrow(/cannot contain/)
-    expect(() => extractionJobId("v-1", -1)).toThrow()
+    expect(() => extractionJobId("v-1", -1)).toThrow(/non-negative integer/)
   })
 })

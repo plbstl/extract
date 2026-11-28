@@ -50,8 +50,9 @@ function UploadForm() {
             upload.mutate(
               { type, file },
               {
-                onSuccess: (result) =>
-                  navigate(`/documents/${result.documentId}`),
+                onSuccess: (result) => {
+                  void navigate(`/documents/${result.documentId}`)
+                },
               }
             )
           }}

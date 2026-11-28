@@ -16,7 +16,11 @@ type ThemeProviderState = {
 }
 
 const COLOR_SCHEME_QUERY = "(prefers-color-scheme: dark)"
-const THEME_VALUES: Set<Theme> = new Set(["dark", "light", "system"])
+const THEME_VALUES: ReadonlySet<string> = new Set<Theme>([
+  "dark",
+  "light",
+  "system",
+])
 
 const ThemeProviderContext = React.createContext<
   ThemeProviderState | undefined
@@ -27,7 +31,7 @@ function isTheme(value: string | null): value is Theme {
     return false
   }
 
-  return THEME_VALUES.has(value as Theme)
+  return THEME_VALUES.has(value)
 }
 
 function getSystemTheme(): ResolvedTheme {

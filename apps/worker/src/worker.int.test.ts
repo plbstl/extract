@@ -177,7 +177,7 @@ describe("processVersion", () => {
       processVersion(v.id, deps()),
       processVersion(v.id, deps()),
     ])
-    expect(outcomes.sort()).toEqual(["extracted", "skipped"])
+    expect(outcomes.toSorted()).toEqual(["extracted", "skipped"])
     expect(await valuesOf(v.id)).toHaveLength(5)
   })
 
