@@ -247,7 +247,7 @@ Express 5 parses only JSON and urlencoded bodies, so the stack needs `multer@2` 
 - **Seed:** inserts version 1 of each fixture as `queued`, keyed by the manifest ids with `ON CONFLICT DO NOTHING`, so `docker compose up` can run any number of times. It never touches Redis; the worker's boot sweep enqueues the seeded versions. Because Postgres is the queue of record, seeding is plain SQL.
 - **Docker:** one Dockerfile with one dependency stage for every Node service. Copy the workspace and run `pnpm install --frozen-lockfile`. Don't use `pnpm deploy`: workspace packages export `.ts` source, and Node refuses to strip types from files under `node_modules` (`ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING`). pnpm's symlinks resolve outside `node_modules`; `pnpm deploy`'s copies don't.
 - **Migrations:** commit the packages that `prisma migration plan` writes. Containers only apply them.
-- **Pinned runtimes:** the root `package.json` declares `devEngines.runtime` (Node 26.13.1) and `devEngines.packageManager` (pnpm 12.23.0) instead of `engines` or an `.nvmrc`.
+- **Pinned runtimes:** for the Node and pnpm versions, see `devEngines` in the root `package.json`. It replaces `engines` and an `.nvmrc`, and CI reads it through `pnpm/setup`. The Dockerfile can't, so it repeats the versions, and `pnpm check:pins` fails CI when the two drift.
 
 ### Tests and CI
 

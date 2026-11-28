@@ -1,4 +1,5 @@
 # One image for every Node service: api, worker and the migrate job differ only in their command.
+# Node and pnpm repeat devEngines in package.json; `pnpm check:pins` fails CI when they drift.
 FROM node:26.13.1-slim AS app
 RUN npm install --global pnpm@12.23.0
 WORKDIR /app
