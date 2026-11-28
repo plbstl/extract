@@ -1,0 +1,1104 @@
+[
+  {
+    "id": "schema.public",
+    "label": "Create schema \"public\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "Create schema \"public\"",
+        "sql": "CREATE SCHEMA IF NOT EXISTS \"public\"",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "table.documents",
+    "label": "Create table \"documents\"",
+    "summary": "Creates table \"documents\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "documents"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"documents\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"documents\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"documents\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"documents\"",
+        "sql": "CREATE TABLE \"public\".\"documents\" (\n  \"created_at\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"id\" text DEFAULT ((gen_random_uuid())::text) NOT NULL,\n  \"title\" text NOT NULL,\n  \"type\" text NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"documents_type_check_60703fef\" CHECK (\"type\" IN ('invoice', 'lease', 'market_report'))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"documents\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"documents\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"documents\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.extracted_values",
+    "label": "Create table \"extracted_values\"",
+    "summary": "Creates table \"extracted_values\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "extracted_values"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"extracted_values\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"extracted_values\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"extracted_values\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"extracted_values\"",
+        "sql": "CREATE TABLE \"public\".\"extracted_values\" (\n  \"change\" text NOT NULL,\n  \"created_at\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"field\" text NOT NULL,\n  \"gap_reason\" text,\n  \"id\" text DEFAULT ((gen_random_uuid())::text) NOT NULL,\n  \"previous_value_id\" text,\n  \"quote\" text,\n  \"type\" text NOT NULL,\n  \"value\" text,\n  \"version_id\" text NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"extracted_values_change_check_386f1fd8\" CHECK (\"change\" IN ('new', 'unchanged', 'changed')),\n  CONSTRAINT \"extracted_values_type_check_0bccc45f\" CHECK (\"type\" IN ('string', 'date', 'money', 'number', 'percent'))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"extracted_values\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"extracted_values\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"extracted_values\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.extraction_attempts",
+    "label": "Create table \"extraction_attempts\"",
+    "summary": "Creates table \"extraction_attempts\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "extraction_attempts"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"extraction_attempts\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"extraction_attempts\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"extraction_attempts\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"extraction_attempts\"",
+        "sql": "CREATE TABLE \"public\".\"extraction_attempts\" (\n  \"attempt\" int4 NOT NULL,\n  \"error\" text,\n  \"finished_at\" timestamptz(3),\n  \"id\" text DEFAULT ((gen_random_uuid())::text) NOT NULL,\n  \"model\" text NOT NULL,\n  \"outcome\" text NOT NULL,\n  \"prompt\" jsonb,\n  \"response\" jsonb,\n  \"started_at\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"version_id\" text NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"extraction_attempts_outcome_check_b673528a\" CHECK (\"outcome\" IN ('running', 'succeeded', 'failed', 'abandoned', 'discarded'))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"extraction_attempts\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"extraction_attempts\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"extraction_attempts\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.reviews",
+    "label": "Create table \"reviews\"",
+    "summary": "Creates table \"reviews\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "reviews"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"reviews\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"reviews\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"reviews\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"reviews\"",
+        "sql": "CREATE TABLE \"public\".\"reviews\" (\n  \"action\" text NOT NULL,\n  \"carried_from_review_id\" int4,\n  \"created_at\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"id\" SERIAL NOT NULL,\n  \"note\" text,\n  \"value\" text,\n  \"value_id\" text NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"reviews_action_check_af7cc87f\" CHECK (\"action\" IN ('approve', 'correct'))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"reviews\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"reviews\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"reviews\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.versions",
+    "label": "Create table \"versions\"",
+    "summary": "Creates table \"versions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "versions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"versions\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"versions\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"versions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"versions\"",
+        "sql": "CREATE TABLE \"public\".\"versions\" (\n  \"attempt\" int4 DEFAULT 0 NOT NULL,\n  \"created_at\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"document_id\" text NOT NULL,\n  \"error\" text,\n  \"id\" text DEFAULT ((gen_random_uuid())::text) NOT NULL,\n  \"lease_until\" timestamptz(3),\n  \"lost_leases\" int4 DEFAULT 0 NOT NULL,\n  \"number\" int4 NOT NULL,\n  \"pdf\" bytea NOT NULL,\n  \"sha256\" text NOT NULL,\n  \"status\" text NOT NULL,\n  \"text\" text,\n  \"text_sha256\" text,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"versions_status_check_cd848e18\" CHECK (\"status\" IN ('queued', 'extracting', 'extracted', 'failed', 'superseded'))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"versions\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"versions\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"versions\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "unique.extracted_values.extracted_values_version_id_field_key",
+    "label": "Add unique constraint on \"extracted_values\" (version_id, field)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "extracted_values_version_id_field_key",
+        "table": "extracted_values"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"extracted_values_version_id_field_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "extracted_values_version_id_field_key",
+          "public",
+          "\"public\".\"extracted_values\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"extracted_values_version_id_field_key\" on \"extracted_values\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"extracted_values_version_id_field_key\"",
+        "sql": "ALTER TABLE \"public\".\"extracted_values\" ADD CONSTRAINT \"extracted_values_version_id_field_key\" UNIQUE (\"version_id\", \"field\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"extracted_values_version_id_field_key\" exists on (version_id, field)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "extracted_values_version_id_field_key",
+          "public",
+          "\"public\".\"extracted_values\"",
+          "u",
+          "[\"version_id\",\"field\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.extraction_attempts.extraction_attempts_version_id_attempt_key",
+    "label": "Add unique constraint on \"extraction_attempts\" (version_id, attempt)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "extraction_attempts_version_id_attempt_key",
+        "table": "extraction_attempts"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"extraction_attempts_version_id_attempt_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "extraction_attempts_version_id_attempt_key",
+          "public",
+          "\"public\".\"extraction_attempts\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"extraction_attempts_version_id_attempt_key\" on \"extraction_attempts\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"extraction_attempts_version_id_attempt_key\"",
+        "sql": "ALTER TABLE \"public\".\"extraction_attempts\" ADD CONSTRAINT \"extraction_attempts_version_id_attempt_key\" UNIQUE (\"version_id\", \"attempt\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"extraction_attempts_version_id_attempt_key\" exists on (version_id, attempt)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "extraction_attempts_version_id_attempt_key",
+          "public",
+          "\"public\".\"extraction_attempts\"",
+          "u",
+          "[\"version_id\",\"attempt\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.versions.versions_document_id_number_key",
+    "label": "Add unique constraint on \"versions\" (document_id, number)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "versions_document_id_number_key",
+        "table": "versions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"versions_document_id_number_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "versions_document_id_number_key",
+          "public",
+          "\"public\".\"versions\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"versions_document_id_number_key\" on \"versions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"versions_document_id_number_key\"",
+        "sql": "ALTER TABLE \"public\".\"versions\" ADD CONSTRAINT \"versions_document_id_number_key\" UNIQUE (\"document_id\", \"number\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"versions_document_id_number_key\" exists on (document_id, number)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "versions_document_id_number_key",
+          "public",
+          "\"public\".\"versions\"",
+          "u",
+          "[\"document_id\",\"number\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.extracted_values.extracted_values_previous_value_id_idx_d0dbeb90",
+    "label": "Create index \"extracted_values_previous_value_id_idx_d0dbeb90\" on \"extracted_values\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "extracted_values_previous_value_id_idx_d0dbeb90",
+        "table": "extracted_values"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"extracted_values_previous_value_id_idx_d0dbeb90\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"extracted_values_previous_value_id_idx_d0dbeb90\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"extracted_values_previous_value_id_idx_d0dbeb90\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"extracted_values_previous_value_id_idx_d0dbeb90\"",
+        "sql": "CREATE INDEX \"extracted_values_previous_value_id_idx_d0dbeb90\" ON \"public\".\"extracted_values\" (\"previous_value_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"extracted_values_previous_value_id_idx_d0dbeb90\" exists on \"extracted_values\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"extracted_values_previous_value_id_idx_d0dbeb90\"",
+          "i",
+          "I",
+          "\"public\".\"extracted_values\"",
+          "btree",
+          "[\"previous_value_id\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.extracted_values.extracted_values_version_id_idx_2a6112e4",
+    "label": "Create index \"extracted_values_version_id_idx_2a6112e4\" on \"extracted_values\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "extracted_values_version_id_idx_2a6112e4",
+        "table": "extracted_values"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"extracted_values_version_id_idx_2a6112e4\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"extracted_values_version_id_idx_2a6112e4\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"extracted_values_version_id_idx_2a6112e4\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"extracted_values_version_id_idx_2a6112e4\"",
+        "sql": "CREATE INDEX \"extracted_values_version_id_idx_2a6112e4\" ON \"public\".\"extracted_values\" (\"version_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"extracted_values_version_id_idx_2a6112e4\" exists on \"extracted_values\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"extracted_values_version_id_idx_2a6112e4\"",
+          "i",
+          "I",
+          "\"public\".\"extracted_values\"",
+          "btree",
+          "[\"version_id\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.extraction_attempts.extraction_attempts_version_id_idx_2a6112e4",
+    "label": "Create index \"extraction_attempts_version_id_idx_2a6112e4\" on \"extraction_attempts\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "extraction_attempts_version_id_idx_2a6112e4",
+        "table": "extraction_attempts"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"extraction_attempts_version_id_idx_2a6112e4\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"extraction_attempts_version_id_idx_2a6112e4\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"extraction_attempts_version_id_idx_2a6112e4\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"extraction_attempts_version_id_idx_2a6112e4\"",
+        "sql": "CREATE INDEX \"extraction_attempts_version_id_idx_2a6112e4\" ON \"public\".\"extraction_attempts\" (\"version_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"extraction_attempts_version_id_idx_2a6112e4\" exists on \"extraction_attempts\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"extraction_attempts_version_id_idx_2a6112e4\"",
+          "i",
+          "I",
+          "\"public\".\"extraction_attempts\"",
+          "btree",
+          "[\"version_id\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.reviews.reviews_carried_from_review_id_idx_30b3d37f",
+    "label": "Create index \"reviews_carried_from_review_id_idx_30b3d37f\" on \"reviews\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "reviews_carried_from_review_id_idx_30b3d37f",
+        "table": "reviews"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"reviews_carried_from_review_id_idx_30b3d37f\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"reviews_carried_from_review_id_idx_30b3d37f\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"reviews_carried_from_review_id_idx_30b3d37f\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"reviews_carried_from_review_id_idx_30b3d37f\"",
+        "sql": "CREATE INDEX \"reviews_carried_from_review_id_idx_30b3d37f\" ON \"public\".\"reviews\" (\"carried_from_review_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"reviews_carried_from_review_id_idx_30b3d37f\" exists on \"reviews\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"reviews_carried_from_review_id_idx_30b3d37f\"",
+          "i",
+          "I",
+          "\"public\".\"reviews\"",
+          "btree",
+          "[\"carried_from_review_id\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.reviews.reviews_value_id_id_idx_932d3360",
+    "label": "Create index \"reviews_value_id_id_idx_932d3360\" on \"reviews\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "reviews_value_id_id_idx_932d3360",
+        "table": "reviews"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"reviews_value_id_id_idx_932d3360\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"reviews_value_id_id_idx_932d3360\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"reviews_value_id_id_idx_932d3360\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"reviews_value_id_id_idx_932d3360\"",
+        "sql": "CREATE INDEX \"reviews_value_id_id_idx_932d3360\" ON \"public\".\"reviews\" (\"value_id\", \"id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"reviews_value_id_id_idx_932d3360\" exists on \"reviews\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"reviews_value_id_id_idx_932d3360\"",
+          "i",
+          "I",
+          "\"public\".\"reviews\"",
+          "btree",
+          "[\"value_id\",\"id\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.reviews.reviews_value_id_idx_348f4245",
+    "label": "Create index \"reviews_value_id_idx_348f4245\" on \"reviews\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "reviews_value_id_idx_348f4245",
+        "table": "reviews"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"reviews_value_id_idx_348f4245\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"reviews_value_id_idx_348f4245\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"reviews_value_id_idx_348f4245\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"reviews_value_id_idx_348f4245\"",
+        "sql": "CREATE INDEX \"reviews_value_id_idx_348f4245\" ON \"public\".\"reviews\" (\"value_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"reviews_value_id_idx_348f4245\" exists on \"reviews\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"reviews_value_id_idx_348f4245\"",
+          "i",
+          "I",
+          "\"public\".\"reviews\"",
+          "btree",
+          "[\"value_id\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.versions.versions_document_id_idx_d3d0944e",
+    "label": "Create index \"versions_document_id_idx_d3d0944e\" on \"versions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "versions_document_id_idx_d3d0944e",
+        "table": "versions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"versions_document_id_idx_d3d0944e\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"versions_document_id_idx_d3d0944e\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"versions_document_id_idx_d3d0944e\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"versions_document_id_idx_d3d0944e\"",
+        "sql": "CREATE INDEX \"versions_document_id_idx_d3d0944e\" ON \"public\".\"versions\" (\"document_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"versions_document_id_idx_d3d0944e\" exists on \"versions\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"versions_document_id_idx_d3d0944e\"",
+          "i",
+          "I",
+          "\"public\".\"versions\"",
+          "btree",
+          "[\"document_id\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.versions.versions_status_lease_until_idx_195c54fb",
+    "label": "Create index \"versions_status_lease_until_idx_195c54fb\" on \"versions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "versions_status_lease_until_idx_195c54fb",
+        "table": "versions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"versions_status_lease_until_idx_195c54fb\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"versions_status_lease_until_idx_195c54fb\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"versions_status_lease_until_idx_195c54fb\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"versions_status_lease_until_idx_195c54fb\"",
+        "sql": "CREATE INDEX \"versions_status_lease_until_idx_195c54fb\" ON \"public\".\"versions\" (\"status\", \"lease_until\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"versions_status_lease_until_idx_195c54fb\" exists on \"versions\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"versions_status_lease_until_idx_195c54fb\"",
+          "i",
+          "I",
+          "\"public\".\"versions\"",
+          "btree",
+          "[\"status\",\"lease_until\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.extracted_values.extracted_values_version_id_fkey",
+    "label": "Add foreign key \"extracted_values_version_id_fkey\" on \"extracted_values\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "extracted_values_version_id_fkey",
+        "table": "extracted_values"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"extracted_values_version_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "extracted_values_version_id_fkey",
+          "public",
+          "\"public\".\"extracted_values\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"extracted_values_version_id_fkey\" on \"extracted_values\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"extracted_values_version_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"extracted_values\"\nADD CONSTRAINT \"extracted_values_version_id_fkey\"\nFOREIGN KEY (\"version_id\")\nREFERENCES \"public\".\"versions\" (\"id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"extracted_values_version_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "extracted_values_version_id_fkey",
+          "public",
+          "\"public\".\"extracted_values\"",
+          "f",
+          "[\"version_id\"]",
+          "\"public\".\"versions\"",
+          "[\"id\"]",
+          "a",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.extracted_values.extracted_values_previous_value_id_fkey",
+    "label": "Add foreign key \"extracted_values_previous_value_id_fkey\" on \"extracted_values\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "extracted_values_previous_value_id_fkey",
+        "table": "extracted_values"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"extracted_values_previous_value_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "extracted_values_previous_value_id_fkey",
+          "public",
+          "\"public\".\"extracted_values\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"extracted_values_previous_value_id_fkey\" on \"extracted_values\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"extracted_values_previous_value_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"extracted_values\"\nADD CONSTRAINT \"extracted_values_previous_value_id_fkey\"\nFOREIGN KEY (\"previous_value_id\")\nREFERENCES \"public\".\"extracted_values\" (\"id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"extracted_values_previous_value_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "extracted_values_previous_value_id_fkey",
+          "public",
+          "\"public\".\"extracted_values\"",
+          "f",
+          "[\"previous_value_id\"]",
+          "\"public\".\"extracted_values\"",
+          "[\"id\"]",
+          "a",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.extraction_attempts.extraction_attempts_version_id_fkey",
+    "label": "Add foreign key \"extraction_attempts_version_id_fkey\" on \"extraction_attempts\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "extraction_attempts_version_id_fkey",
+        "table": "extraction_attempts"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"extraction_attempts_version_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "extraction_attempts_version_id_fkey",
+          "public",
+          "\"public\".\"extraction_attempts\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"extraction_attempts_version_id_fkey\" on \"extraction_attempts\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"extraction_attempts_version_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"extraction_attempts\"\nADD CONSTRAINT \"extraction_attempts_version_id_fkey\"\nFOREIGN KEY (\"version_id\")\nREFERENCES \"public\".\"versions\" (\"id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"extraction_attempts_version_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "extraction_attempts_version_id_fkey",
+          "public",
+          "\"public\".\"extraction_attempts\"",
+          "f",
+          "[\"version_id\"]",
+          "\"public\".\"versions\"",
+          "[\"id\"]",
+          "a",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.reviews.reviews_value_id_fkey",
+    "label": "Add foreign key \"reviews_value_id_fkey\" on \"reviews\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "reviews_value_id_fkey",
+        "table": "reviews"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"reviews_value_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "reviews_value_id_fkey",
+          "public",
+          "\"public\".\"reviews\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"reviews_value_id_fkey\" on \"reviews\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"reviews_value_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"reviews\"\nADD CONSTRAINT \"reviews_value_id_fkey\"\nFOREIGN KEY (\"value_id\")\nREFERENCES \"public\".\"extracted_values\" (\"id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"reviews_value_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "reviews_value_id_fkey",
+          "public",
+          "\"public\".\"reviews\"",
+          "f",
+          "[\"value_id\"]",
+          "\"public\".\"extracted_values\"",
+          "[\"id\"]",
+          "a",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.reviews.reviews_carried_from_review_id_fkey",
+    "label": "Add foreign key \"reviews_carried_from_review_id_fkey\" on \"reviews\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "reviews_carried_from_review_id_fkey",
+        "table": "reviews"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"reviews_carried_from_review_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "reviews_carried_from_review_id_fkey",
+          "public",
+          "\"public\".\"reviews\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"reviews_carried_from_review_id_fkey\" on \"reviews\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"reviews_carried_from_review_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"reviews\"\nADD CONSTRAINT \"reviews_carried_from_review_id_fkey\"\nFOREIGN KEY (\"carried_from_review_id\")\nREFERENCES \"public\".\"reviews\" (\"id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"reviews_carried_from_review_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "reviews_carried_from_review_id_fkey",
+          "public",
+          "\"public\".\"reviews\"",
+          "f",
+          "[\"carried_from_review_id\"]",
+          "\"public\".\"reviews\"",
+          "[\"id\"]",
+          "a",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.versions.versions_document_id_fkey",
+    "label": "Add foreign key \"versions_document_id_fkey\" on \"versions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "versions_document_id_fkey",
+        "table": "versions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"versions_document_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "versions_document_id_fkey",
+          "public",
+          "\"public\".\"versions\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"versions_document_id_fkey\" on \"versions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"versions_document_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"versions\"\nADD CONSTRAINT \"versions_document_id_fkey\"\nFOREIGN KEY (\"document_id\")\nREFERENCES \"public\".\"documents\" (\"id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"versions_document_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "versions_document_id_fkey",
+          "public",
+          "\"public\".\"versions\"",
+          "f",
+          "[\"document_id\"]",
+          "\"public\".\"documents\"",
+          "[\"id\"]",
+          "a",
+          "a"
+        ]
+      }
+    ]
+  }
+]

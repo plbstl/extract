@@ -4,35 +4,157 @@
   "target": "postgres",
   "profileHash": "3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2",
   "roots": {
-    "Post": {
-      "model": "Post",
+    "documents": {
+      "model": "Document",
       "namespace": "public"
     },
-    "User": {
-      "model": "User",
+    "extracted_values": {
+      "model": "ExtractedValue",
+      "namespace": "public"
+    },
+    "extraction_attempts": {
+      "model": "ExtractionAttempt",
+      "namespace": "public"
+    },
+    "reviews": {
+      "model": "Review",
+      "namespace": "public"
+    },
+    "versions": {
+      "model": "Version",
       "namespace": "public"
     }
   },
   "domain": {
     "namespaces": {
       "public": {
+        "enum": {
+          "AttemptOutcome": {
+            "codecId": "pg/text@1",
+            "members": [
+              {
+                "name": "running",
+                "value": "running"
+              },
+              {
+                "name": "succeeded",
+                "value": "succeeded"
+              },
+              {
+                "name": "failed",
+                "value": "failed"
+              },
+              {
+                "name": "abandoned",
+                "value": "abandoned"
+              },
+              {
+                "name": "discarded",
+                "value": "discarded"
+              }
+            ]
+          },
+          "DocumentType": {
+            "codecId": "pg/text@1",
+            "members": [
+              {
+                "name": "invoice",
+                "value": "invoice"
+              },
+              {
+                "name": "lease",
+                "value": "lease"
+              },
+              {
+                "name": "market_report",
+                "value": "market_report"
+              }
+            ]
+          },
+          "FieldType": {
+            "codecId": "pg/text@1",
+            "members": [
+              {
+                "name": "string",
+                "value": "string"
+              },
+              {
+                "name": "date",
+                "value": "date"
+              },
+              {
+                "name": "money",
+                "value": "money"
+              },
+              {
+                "name": "number",
+                "value": "number"
+              },
+              {
+                "name": "percent",
+                "value": "percent"
+              }
+            ]
+          },
+          "ReviewAction": {
+            "codecId": "pg/text@1",
+            "members": [
+              {
+                "name": "approve",
+                "value": "approve"
+              },
+              {
+                "name": "correct",
+                "value": "correct"
+              }
+            ]
+          },
+          "ValueChange": {
+            "codecId": "pg/text@1",
+            "members": [
+              {
+                "name": "new",
+                "value": "new"
+              },
+              {
+                "name": "unchanged",
+                "value": "unchanged"
+              },
+              {
+                "name": "changed",
+                "value": "changed"
+              }
+            ]
+          },
+          "VersionStatus": {
+            "codecId": "pg/text@1",
+            "members": [
+              {
+                "name": "queued",
+                "value": "queued"
+              },
+              {
+                "name": "extracting",
+                "value": "extracting"
+              },
+              {
+                "name": "extracted",
+                "value": "extracted"
+              },
+              {
+                "name": "failed",
+                "value": "failed"
+              },
+              {
+                "name": "superseded",
+                "value": "superseded"
+              }
+            ]
+          }
+        },
         "models": {
-          "Post": {
+          "Document": {
             "fields": {
-              "authorId": {
-                "nullable": false,
-                "type": {
-                  "codecId": "pg/int4@1",
-                  "kind": "scalar"
-                }
-              },
-              "content": {
-                "nullable": true,
-                "type": {
-                  "codecId": "pg/text@1",
-                  "kind": "scalar"
-                }
-              },
               "createdAt": {
                 "nullable": false,
                 "type": {
@@ -46,7 +168,7 @@
               "id": {
                 "nullable": false,
                 "type": {
-                  "codecId": "pg/int4@1",
+                  "codecId": "pg/text@1",
                   "kind": "scalar"
                 }
               },
@@ -57,41 +179,41 @@
                   "kind": "scalar"
                 }
               },
-              "updatedAt": {
+              "type": {
                 "nullable": false,
                 "type": {
-                  "codecId": "pg/timestamptz-date@1",
-                  "kind": "scalar",
-                  "typeParams": {
-                    "precision": 3
-                  }
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "DocumentType",
+                  "namespaceId": "public",
+                  "plane": "domain"
                 }
               }
             },
             "relations": {
-              "author": {
-                "cardinality": "N:1",
-                "nullable": false,
+              "versions": {
+                "cardinality": "1:N",
                 "on": {
-                  "localFields": ["authorId"],
-                  "targetFields": ["id"]
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "documentId"
+                  ]
                 },
                 "to": {
-                  "model": "User",
+                  "model": "Version",
                   "namespace": "public"
                 }
               }
             },
             "storage": {
               "fields": {
-                "authorId": {
-                  "column": "authorId"
-                },
-                "content": {
-                  "column": "content"
-                },
                 "createdAt": {
-                  "column": "createdAt"
+                  "column": "created_at"
                 },
                 "id": {
                   "column": "id"
@@ -99,16 +221,29 @@
                 "title": {
                   "column": "title"
                 },
-                "updatedAt": {
-                  "column": "updatedAt"
+                "type": {
+                  "column": "type"
                 }
               },
               "namespaceId": "public",
-              "table": "Post"
+              "table": "documents"
             }
           },
-          "User": {
+          "ExtractedValue": {
             "fields": {
+              "change": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "ValueChange",
+                  "namespaceId": "public",
+                  "plane": "domain"
+                }
+              },
               "createdAt": {
                 "nullable": false,
                 "type": {
@@ -119,8 +254,15 @@
                   }
                 }
               },
-              "email": {
+              "field": {
                 "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "gapReason": {
+                "nullable": true,
                 "type": {
                   "codecId": "pg/text@1",
                   "kind": "scalar"
@@ -129,18 +271,206 @@
               "id": {
                 "nullable": false,
                 "type": {
-                  "codecId": "pg/int4@1",
+                  "codecId": "pg/text@1",
                   "kind": "scalar"
                 }
               },
-              "name": {
+              "previousValueId": {
                 "nullable": true,
                 "type": {
                   "codecId": "pg/text@1",
                   "kind": "scalar"
                 }
               },
-              "updatedAt": {
+              "quote": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "type": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "FieldType",
+                  "namespaceId": "public",
+                  "plane": "domain"
+                }
+              },
+              "value": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "versionId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "previousValue": {
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "previousValueId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "ExtractedValue",
+                  "namespace": "public"
+                }
+              },
+              "reviews": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "valueId"
+                  ]
+                },
+                "to": {
+                  "model": "Review",
+                  "namespace": "public"
+                }
+              },
+              "version": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "versionId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Version",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "change": {
+                  "column": "change"
+                },
+                "createdAt": {
+                  "column": "created_at"
+                },
+                "field": {
+                  "column": "field"
+                },
+                "gapReason": {
+                  "column": "gap_reason"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "previousValueId": {
+                  "column": "previous_value_id"
+                },
+                "quote": {
+                  "column": "quote"
+                },
+                "type": {
+                  "column": "type"
+                },
+                "value": {
+                  "column": "value"
+                },
+                "versionId": {
+                  "column": "version_id"
+                }
+              },
+              "namespaceId": "public",
+              "table": "extracted_values"
+            }
+          },
+          "ExtractionAttempt": {
+            "fields": {
+              "attempt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "error": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "finishedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "model": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "outcome": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "AttemptOutcome",
+                  "namespaceId": "public",
+                  "plane": "domain"
+                }
+              },
+              "prompt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/jsonb@1",
+                  "kind": "scalar"
+                }
+              },
+              "response": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/jsonb@1",
+                  "kind": "scalar"
+                }
+              },
+              "startedAt": {
                 "nullable": false,
                 "type": {
                   "codecId": "pg/timestamptz-date@1",
@@ -150,7 +480,291 @@
                   }
                 }
               },
-              "username": {
+              "versionId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "version": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "versionId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Version",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "attempt": {
+                  "column": "attempt"
+                },
+                "error": {
+                  "column": "error"
+                },
+                "finishedAt": {
+                  "column": "finished_at"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "model": {
+                  "column": "model"
+                },
+                "outcome": {
+                  "column": "outcome"
+                },
+                "prompt": {
+                  "column": "prompt"
+                },
+                "response": {
+                  "column": "response"
+                },
+                "startedAt": {
+                  "column": "started_at"
+                },
+                "versionId": {
+                  "column": "version_id"
+                }
+              },
+              "namespaceId": "public",
+              "table": "extraction_attempts"
+            }
+          },
+          "Review": {
+            "fields": {
+              "action": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "ReviewAction",
+                  "namespaceId": "public",
+                  "plane": "domain"
+                }
+              },
+              "carriedFromReviewId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "note": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "value": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "valueId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "carriedFromReview": {
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "carriedFromReviewId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Review",
+                  "namespace": "public"
+                }
+              },
+              "extractedValue": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "valueId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "ExtractedValue",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "action": {
+                  "column": "action"
+                },
+                "carriedFromReviewId": {
+                  "column": "carried_from_review_id"
+                },
+                "createdAt": {
+                  "column": "created_at"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "note": {
+                  "column": "note"
+                },
+                "value": {
+                  "column": "value"
+                },
+                "valueId": {
+                  "column": "value_id"
+                }
+              },
+              "namespaceId": "public",
+              "table": "reviews"
+            }
+          },
+          "Version": {
+            "fields": {
+              "attempt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "documentId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "error": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "leaseUntil": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "lostLeases": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "number": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "pdf": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/bytea@1",
+                  "kind": "scalar"
+                }
+              },
+              "sha256": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "status": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "VersionStatus",
+                  "namespaceId": "public",
+                  "plane": "domain"
+                }
+              },
+              "text": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "textSha256": {
                 "nullable": true,
                 "type": {
                   "codecId": "pg/text@1",
@@ -159,41 +773,97 @@
               }
             },
             "relations": {
-              "posts": {
+              "attempts": {
                 "cardinality": "1:N",
                 "on": {
-                  "localFields": ["id"],
-                  "targetFields": ["authorId"]
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "versionId"
+                  ]
                 },
                 "to": {
-                  "model": "Post",
+                  "model": "ExtractionAttempt",
+                  "namespace": "public"
+                }
+              },
+              "document": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "documentId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Document",
+                  "namespace": "public"
+                }
+              },
+              "values": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "versionId"
+                  ]
+                },
+                "to": {
+                  "model": "ExtractedValue",
                   "namespace": "public"
                 }
               }
             },
             "storage": {
               "fields": {
-                "createdAt": {
-                  "column": "createdAt"
+                "attempt": {
+                  "column": "attempt"
                 },
-                "email": {
-                  "column": "email"
+                "createdAt": {
+                  "column": "created_at"
+                },
+                "documentId": {
+                  "column": "document_id"
+                },
+                "error": {
+                  "column": "error"
                 },
                 "id": {
                   "column": "id"
                 },
-                "name": {
-                  "column": "name"
+                "leaseUntil": {
+                  "column": "lease_until"
                 },
-                "updatedAt": {
-                  "column": "updatedAt"
+                "lostLeases": {
+                  "column": "lost_leases"
                 },
-                "username": {
-                  "column": "username"
+                "number": {
+                  "column": "number"
+                },
+                "pdf": {
+                  "column": "pdf"
+                },
+                "sha256": {
+                  "column": "sha256"
+                },
+                "status": {
+                  "column": "status"
+                },
+                "text": {
+                  "column": "text"
+                },
+                "textSha256": {
+                  "column": "text_sha256"
                 }
               },
               "namespaceId": "public",
-              "table": "User"
+              "table": "versions"
             }
           }
         }
@@ -205,19 +875,16 @@
       "public": {
         "entries": {
           "table": {
-            "Post": {
+            "documents": {
+              "checks": [
+                {
+                  "expression": "\"type\" IN ('invoice', 'lease', 'market_report')",
+                  "name": "documents_type_check_60703fef",
+                  "prefix": "documents_type_check"
+                }
+              ],
               "columns": {
-                "authorId": {
-                  "codecId": "pg/int4@1",
-                  "dataType": "pg/int4",
-                  "nullable": false
-                },
-                "content": {
-                  "codecId": "pg/text@1",
-                  "dataType": "pg/text",
-                  "nullable": true
-                },
-                "createdAt": {
+                "created_at": {
                   "codecId": "pg/timestamptz-date@1",
                   "dataType": "pg/timestamptz",
                   "default": {
@@ -230,10 +897,10 @@
                   }
                 },
                 "id": {
-                  "codecId": "pg/int4@1",
-                  "dataType": "pg/int4",
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
                   "default": {
-                    "expression": "autoincrement()",
+                    "expression": "(gen_random_uuid())::text",
                     "kind": "function"
                   },
                   "nullable": false
@@ -243,48 +910,53 @@
                   "dataType": "pg/text",
                   "nullable": false
                 },
-                "updatedAt": {
-                  "codecId": "pg/timestamptz-date@1",
-                  "dataType": "pg/timestamptz",
+                "type": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
                   "nullable": false,
-                  "typeParams": {
-                    "precision": 3
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "DocumentType",
+                    "namespaceId": "public",
+                    "plane": "storage"
                   }
                 }
               },
-              "foreignKeys": [
-                {
-                  "index": {
-                    "name": "Post_authorId_idx_e47547ed"
-                  },
-                  "source": {
-                    "columns": ["authorId"],
-                    "namespaceId": "public",
-                    "tableName": "Post"
-                  },
-                  "target": {
-                    "columns": ["id"],
-                    "namespaceId": "public",
-                    "tableName": "User"
-                  }
-                }
-              ],
-              "indexes": [
-                {
-                  "columns": ["authorId"],
-                  "name": "Post_authorId_idx_e47547ed",
-                  "prefix": "Post_authorId_idx",
-                  "unique": false
-                }
-              ],
+              "foreignKeys": [],
+              "indexes": [],
               "primaryKey": {
-                "columns": ["id"]
+                "columns": [
+                  "id"
+                ]
               },
               "uniques": []
             },
-            "User": {
+            "extracted_values": {
+              "checks": [
+                {
+                  "expression": "\"change\" IN ('new', 'unchanged', 'changed')",
+                  "name": "extracted_values_change_check_386f1fd8",
+                  "prefix": "extracted_values_change_check"
+                },
+                {
+                  "expression": "\"type\" IN ('string', 'date', 'money', 'number', 'percent')",
+                  "name": "extracted_values_type_check_0bccc45f",
+                  "prefix": "extracted_values_type_check"
+                }
+              ],
               "columns": {
-                "createdAt": {
+                "change": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "ValueChange",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
+                },
+                "created_at": {
                   "codecId": "pg/timestamptz-date@1",
                   "dataType": "pg/timestamptz",
                   "default": {
@@ -296,10 +968,290 @@
                     "precision": 3
                   }
                 },
-                "email": {
+                "field": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
                   "nullable": false
+                },
+                "gap_reason": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "id": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "default": {
+                    "expression": "(gen_random_uuid())::text",
+                    "kind": "function"
+                  },
+                  "nullable": false
+                },
+                "previous_value_id": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "quote": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "type": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "FieldType",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
+                },
+                "value": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "version_id": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "extracted_values_version_id_idx_2a6112e4"
+                  },
+                  "source": {
+                    "columns": [
+                      "version_id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "extracted_values"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "versions"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "extracted_values_previous_value_id_idx_d0dbeb90"
+                  },
+                  "source": {
+                    "columns": [
+                      "previous_value_id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "extracted_values"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "extracted_values"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "previous_value_id"
+                  ],
+                  "name": "extracted_values_previous_value_id_idx_d0dbeb90",
+                  "prefix": "extracted_values_previous_value_id_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "version_id"
+                  ],
+                  "name": "extracted_values_version_id_idx_2a6112e4",
+                  "prefix": "extracted_values_version_id_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "version_id",
+                    "field"
+                  ]
+                }
+              ]
+            },
+            "extraction_attempts": {
+              "checks": [
+                {
+                  "expression": "\"outcome\" IN ('running', 'succeeded', 'failed', 'abandoned', 'discarded')",
+                  "name": "extraction_attempts_outcome_check_b673528a",
+                  "prefix": "extraction_attempts_outcome_check"
+                }
+              ],
+              "columns": {
+                "attempt": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "error": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "finished_at": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "id": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "default": {
+                    "expression": "(gen_random_uuid())::text",
+                    "kind": "function"
+                  },
+                  "nullable": false
+                },
+                "model": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "outcome": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "AttemptOutcome",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
+                },
+                "prompt": {
+                  "codecId": "pg/jsonb@1",
+                  "dataType": "pg/jsonb",
+                  "nullable": true
+                },
+                "response": {
+                  "codecId": "pg/jsonb@1",
+                  "dataType": "pg/jsonb",
+                  "nullable": true
+                },
+                "started_at": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "version_id": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "extraction_attempts_version_id_idx_2a6112e4"
+                  },
+                  "source": {
+                    "columns": [
+                      "version_id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "extraction_attempts"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "versions"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "version_id"
+                  ],
+                  "name": "extraction_attempts_version_id_idx_2a6112e4",
+                  "prefix": "extraction_attempts_version_id_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "version_id",
+                    "attempt"
+                  ]
+                }
+              ]
+            },
+            "reviews": {
+              "checks": [
+                {
+                  "expression": "\"action\" IN ('approve', 'correct')",
+                  "name": "reviews_action_check_af7cc87f",
+                  "prefix": "reviews_action_check"
+                }
+              ],
+              "columns": {
+                "action": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "ReviewAction",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
+                },
+                "carried_from_review_id": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": true
+                },
+                "created_at": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
                 },
                 "id": {
                   "codecId": "pg/int4@1",
@@ -310,34 +1262,306 @@
                   },
                   "nullable": false
                 },
-                "name": {
+                "note": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
                   "nullable": true
                 },
-                "updatedAt": {
+                "value": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "value_id": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "reviews_value_id_idx_348f4245"
+                  },
+                  "source": {
+                    "columns": [
+                      "value_id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "reviews"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "extracted_values"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "reviews_carried_from_review_id_idx_30b3d37f"
+                  },
+                  "source": {
+                    "columns": [
+                      "carried_from_review_id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "reviews"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "reviews"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "carried_from_review_id"
+                  ],
+                  "name": "reviews_carried_from_review_id_idx_30b3d37f",
+                  "prefix": "reviews_carried_from_review_id_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "value_id",
+                    "id"
+                  ],
+                  "name": "reviews_value_id_id_idx_932d3360",
+                  "prefix": "reviews_value_id_id_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "value_id"
+                  ],
+                  "name": "reviews_value_id_idx_348f4245",
+                  "prefix": "reviews_value_id_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
+            },
+            "versions": {
+              "checks": [
+                {
+                  "expression": "\"status\" IN ('queued', 'extracting', 'extracted', 'failed', 'superseded')",
+                  "name": "versions_status_check_cd848e18",
+                  "prefix": "versions_status_check"
+                }
+              ],
+              "columns": {
+                "attempt": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "kind": "literal",
+                    "value": 0
+                  },
+                  "nullable": false
+                },
+                "created_at": {
                   "codecId": "pg/timestamptz-date@1",
                   "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
                   "nullable": false,
                   "typeParams": {
                     "precision": 3
                   }
                 },
-                "username": {
+                "document_id": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "error": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "id": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "default": {
+                    "expression": "(gen_random_uuid())::text",
+                    "kind": "function"
+                  },
+                  "nullable": false
+                },
+                "lease_until": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "lost_leases": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "kind": "literal",
+                    "value": 0
+                  },
+                  "nullable": false
+                },
+                "number": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "pdf": {
+                  "codecId": "pg/bytea@1",
+                  "dataType": "pg/bytea",
+                  "nullable": false
+                },
+                "sha256": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "status": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "VersionStatus",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
+                },
+                "text": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "text_sha256": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
                   "nullable": true
                 }
               },
-              "foreignKeys": [],
-              "indexes": [],
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "versions_document_id_idx_d3d0944e"
+                  },
+                  "source": {
+                    "columns": [
+                      "document_id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "versions"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "documents"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "document_id"
+                  ],
+                  "name": "versions_document_id_idx_d3d0944e",
+                  "prefix": "versions_document_id_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "status",
+                    "lease_until"
+                  ],
+                  "name": "versions_status_lease_until_idx_195c54fb",
+                  "prefix": "versions_status_lease_until_idx",
+                  "unique": false
+                }
+              ],
               "primaryKey": {
-                "columns": ["id"]
+                "columns": [
+                  "id"
+                ]
               },
               "uniques": [
                 {
-                  "columns": ["email"]
+                  "columns": [
+                    "document_id",
+                    "number"
+                  ]
                 }
+              ]
+            }
+          },
+          "valueSet": {
+            "AttemptOutcome": {
+              "kind": "valueSet",
+              "values": [
+                "running",
+                "succeeded",
+                "failed",
+                "abandoned",
+                "discarded"
+              ]
+            },
+            "DocumentType": {
+              "kind": "valueSet",
+              "values": [
+                "invoice",
+                "lease",
+                "market_report"
+              ]
+            },
+            "FieldType": {
+              "kind": "valueSet",
+              "values": [
+                "string",
+                "date",
+                "money",
+                "number",
+                "percent"
+              ]
+            },
+            "ReviewAction": {
+              "kind": "valueSet",
+              "values": [
+                "approve",
+                "correct"
+              ]
+            },
+            "ValueChange": {
+              "kind": "valueSet",
+              "values": [
+                "new",
+                "unchanged",
+                "changed"
+              ]
+            },
+            "VersionStatus": {
+              "kind": "valueSet",
+              "values": [
+                "queued",
+                "extracting",
+                "extracted",
+                "failed",
+                "superseded"
               ]
             }
           }
@@ -346,84 +1570,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "920a87b50729a867e21706dd0fa5c3739e273a84ed89eb2f3525633b2d6ef85c"
-  },
-  "execution": {
-    "executionHash": "0ff7f5c55037616d53a67c7c581c1178658b41c7a674a85dd59fc3b8f9dd8a49",
-    "mutations": {
-      "defaults": [
-        {
-          "onCreate": {
-            "id": "timestampNow",
-            "kind": "generator",
-            "params": {
-              "precision": 3
-            }
-          },
-          "ref": {
-            "entry": "Post",
-            "field": "createdAt",
-            "namespace": "public"
-          }
-        },
-        {
-          "onCreate": {
-            "id": "timestampNow",
-            "kind": "generator",
-            "params": {
-              "precision": 3
-            }
-          },
-          "onUpdate": {
-            "id": "timestampNow",
-            "kind": "generator",
-            "params": {
-              "precision": 3
-            }
-          },
-          "ref": {
-            "entry": "Post",
-            "field": "updatedAt",
-            "namespace": "public"
-          }
-        },
-        {
-          "onCreate": {
-            "id": "timestampNow",
-            "kind": "generator",
-            "params": {
-              "precision": 3
-            }
-          },
-          "ref": {
-            "entry": "User",
-            "field": "createdAt",
-            "namespace": "public"
-          }
-        },
-        {
-          "onCreate": {
-            "id": "timestampNow",
-            "kind": "generator",
-            "params": {
-              "precision": 3
-            }
-          },
-          "onUpdate": {
-            "id": "timestampNow",
-            "kind": "generator",
-            "params": {
-              "precision": 3
-            }
-          },
-          "ref": {
-            "entry": "User",
-            "field": "updatedAt",
-            "namespace": "public"
-          }
-        }
-      ]
-    }
+    "storageHash": "27ca3669a8f887afc5a28665629b128536ee232230fd9e601438440588810517"
   },
   "capabilities": {
     "postgres": {

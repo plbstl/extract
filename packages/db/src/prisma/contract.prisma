@@ -1,20 +1,139 @@
 // use prisma-8
-model User {
-  id        Int                @id @default(autoincrement())
-  email     String             @unique
-  username  String?
-  name      String?
-  posts     Post[]
-  createdAt DateTime           @default(now()) @onCreate(now())
-  updatedAt temporal.UpdatedAt
+// Design and invariants: docs/architecture.md, sections 2 and 3.
+
+enum DocumentType {
+  @@type("pg/text@1")
+  invoice       = "invoice"
+  lease         = "lease"
+  market_report = "market_report"
 }
 
-model Post {
-  id        Int                @id @default(autoincrement())
+// A document shows only the first four; `superseded` lives in version history.
+enum VersionStatus {
+  @@type("pg/text@1")
+  queued     = "queued"
+  extracting = "extracting"
+  extracted  = "extracted"
+  failed     = "failed"
+  superseded = "superseded"
+}
+
+enum AttemptOutcome {
+  @@type("pg/text@1")
+  running   = "running"
+  succeeded = "succeeded"
+  failed    = "failed"
+  abandoned = "abandoned"
+  discarded = "discarded"
+}
+
+enum FieldType {
+  @@type("pg/text@1")
+  string  = "string"
+  date    = "date"
+  money   = "money"
+  number  = "number"
+  percent = "percent"
+}
+
+enum ValueChange {
+  @@type("pg/text@1")
+  new       = "new"
+  unchanged = "unchanged"
+  changed   = "changed"
+}
+
+enum ReviewAction {
+  @@type("pg/text@1")
+  approve = "approve"
+  correct = "correct"
+}
+
+model Document {
+  // Text, not uuid: seeded documents keep their manifest ids.
+  id        String       @id @default(sql`(gen_random_uuid())::text`)
+  type      DocumentType
   title     String
-  content   String?
-  author    User               @relation(fields: [authorId], references: [id])
-  authorId  Int
-  createdAt DateTime           @default(now()) @onCreate(now())
-  updatedAt temporal.UpdatedAt
+  createdAt DateTime     @default(now()) @map("created_at")
+  versions  Version[]
+
+  @@map("documents")
+}
+
+// The version row is the job: status, attempt (the fencing token) and lease_until.
+model Version {
+  id         String              @id @default(sql`(gen_random_uuid())::text`)
+  document   Document            @relation(fields: [documentId], references: [id])
+  documentId String              @map("document_id")
+  number     Int
+  status     VersionStatus
+  attempt    Int                 @default(0)
+  leaseUntil DateTime?           @map("lease_until")
+  lostLeases Int                 @default(0) @map("lost_leases")
+  error      String?
+  pdf        Bytes
+  sha256     String
+  // Written once, with text_sha256, in the claim-fenced statement; never rewritten.
+  text       String?
+  textSha256 String?             @map("text_sha256")
+  createdAt  DateTime            @default(now()) @map("created_at")
+  attempts   ExtractionAttempt[]
+  values     ExtractedValue[]
+
+  @@unique([documentId, number])
+  @@index([status, leaseUntil])
+  @@map("versions")
+}
+
+model ExtractionAttempt {
+  id         String                @id @default(sql`(gen_random_uuid())::text`)
+  version    Version               @relation(fields: [versionId], references: [id])
+  versionId  String                @map("version_id")
+  attempt    Int
+  model      String
+  prompt     Json(storage: jsonb)?
+  response   Json(storage: jsonb)?
+  outcome    AttemptOutcome
+  error      String?
+  startedAt  DateTime              @default(now()) @map("started_at")
+  finishedAt DateTime?             @map("finished_at")
+
+  @@unique([versionId, attempt])
+  @@map("extraction_attempts")
+}
+
+// Written once at commit and never updated. A gap is value and quote null with a gap_reason.
+model ExtractedValue {
+  id              String          @id @default(sql`(gen_random_uuid())::text`)
+  version         Version         @relation(fields: [versionId], references: [id])
+  versionId       String          @map("version_id")
+  field           String
+  type            FieldType
+  value           String?
+  quote           String?
+  gapReason       String?         @map("gap_reason")
+  previousValue   ExtractedValue? @relation(fields: [previousValueId], references: [id])
+  previousValueId String?         @map("previous_value_id")
+  change          ValueChange
+  createdAt       DateTime        @default(now()) @map("created_at")
+  reviews         Review[]
+
+  @@unique([versionId, field])
+  @@map("extracted_values")
+}
+
+// Append-only. Each row stores the value it asserts; the highest id is the latest.
+model Review {
+  id                  Int            @id @default(autoincrement())
+  extractedValue      ExtractedValue @relation(fields: [valueId], references: [id])
+  valueId             String         @map("value_id")
+  action              ReviewAction
+  value               String?
+  note                String?
+  carriedFromReview   Review?        @relation(fields: [carriedFromReviewId], references: [id])
+  carriedFromReviewId Int?           @map("carried_from_review_id")
+  createdAt           DateTime       @default(now()) @map("created_at")
+
+  @@index([valueId, id])
+  @@map("reviews")
 }
