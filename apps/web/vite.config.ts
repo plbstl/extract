@@ -11,4 +11,13 @@ export default defineConfig({
       "@": resolve(import.meta.dirname, "./src"),
     },
   },
+  server: {
+    proxy: {
+      // The API serves the brief's paths at its root; nginx strips the same prefix in compose.
+      "/api": {
+        target: process.env["API_URL"] ?? "http://localhost:3001",
+        rewrite: (path) => path.replace(/^\/api/, ""),
+      },
+    },
+  },
 })
