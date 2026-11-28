@@ -1,4 +1,4 @@
-import { createNodeRedisClient, Queue, RedisConnection } from "bullmq"
+import { createNodeRedisClient, Queue } from "bullmq"
 import { createClient } from "redis"
 
 import { loadEnv } from "#lib/env.ts"
@@ -11,8 +11,9 @@ const env = loadEnv()
 const redis = createClient({ url: env.REDIS_URL })
 await redis.connect()
 
-RedisConnection.clientFactory = () => createNodeRedisClient(redis)
-const queue = new Queue(EXTRACTION_QUEUE)
+const queue = new Queue(EXTRACTION_QUEUE, {
+  connection: createNodeRedisClient(redis),
+})
 
 const app = createApp({
   checks: {
