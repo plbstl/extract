@@ -1,8 +1,8 @@
 {
   "name": "web",
   "version": "0.0.1",
-  "type": "module",
   "private": true,
+  "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
@@ -14,11 +14,11 @@
   "dependencies": {
     "@phosphor-icons/react": "catalog:",
     "@tanstack/react-query": "5.108.4",
+    "@workspace/core": "workspace:*",
     "@workspace/ui": "workspace:*",
     "react": "catalog:",
     "react-dom": "catalog:",
-    "react-router": "8.5.3",
-    "@workspace/core": "workspace:*"
+    "react-router": "8.5.3"
   },
   "devDependencies": {
     "@tailwindcss/vite": "catalog:",

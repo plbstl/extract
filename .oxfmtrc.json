@@ -6,7 +6,7 @@
   "tabWidth": 2,
   "trailingComma": "es5",
   "printWidth": 80,
-  "sortPackageJson": false,
+  "sortPackageJson": { "sortScripts": false },
   "sortTailwindcss": {
     "stylesheet": "packages/ui/src/styles/globals.css",
     "functions": ["cn", "cva"]

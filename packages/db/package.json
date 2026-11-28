@@ -19,8 +19,8 @@
   },
   "dependencies": {
     "@prisma/orm-postgres": "8.0.0-rc.25",
-    "pg": "8.23.1",
-    "@workspace/core": "workspace:*"
+    "@workspace/core": "workspace:*",
+    "pg": "8.23.1"
   },
   "devDependencies": {
     "@prisma/cli-engine": "0.10.4",
