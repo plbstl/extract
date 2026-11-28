@@ -227,7 +227,7 @@ export function createApp(deps: { checks: HealthChecks; enqueue?: Enqueue }) {
       )
     }
     const view = await getDocumentView(review.documentId)
-    res.status(201).json({
+    res.status(review.result === "created" ? 201 : 200).json({
       value: view?.values.find((v) => v.id === id) ?? null,
       progress: view?.progress ?? null,
     })

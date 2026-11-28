@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs"
+import { setTimeout as sleep } from "node:timers/promises"
 import request from "supertest"
 import { afterAll, beforeEach, describe, expect, it } from "vitest"
 
@@ -81,6 +82,16 @@ beforeEach(async () => {
 })
 
 afterAll(() => db.close())
+
+const actionsOf = async (valueId: string) =>
+  (
+    await db.query(
+      db.raw
+        .sql`SELECT action FROM reviews WHERE value_id = ${valueId} ORDER BY id`
+        .returnsRow({ action: "pg/text@1" })
+        .build()
+    )
+  ).map((r) => r.action)
 
 describe("uploads", () => {
   it("accepts a PDF at once and enqueues it after responding", async () => {
@@ -193,6 +204,84 @@ describe("reviews", () => {
       approved: 1,
       corrected: 1,
       total: 2,
+    })
+  })
+
+  it("stores a double-clicked approve once and approves again after a correction", async () => {
+    const { values } = await extractedInvoice()
+    const number = values.find((v) => v.field === "invoice_number")!
+    const approve = () =>
+      request(app)
+        .post(`/values/${number.id}/review`)
+        .send({ action: "approve" })
+
+    // Hold the value's row so both clicks are in flight at once, as they are
+    // when a double click outruns the first response.
+    const locked = Promise.withResolvers<void>()
+    const released = Promise.withResolvers<void>()
+    const holder = db.transaction(async (tx) => {
+      await tx.query(
+        tx.raw
+          .sql`SELECT id FROM extracted_values WHERE id = ${number.id} FOR NO KEY UPDATE`
+          .returnsRow({ id: "pg/text@1" })
+          .build()
+      )
+      locked.resolve()
+      await released.promise
+    })
+    await locked.promise
+    const inFlight = Promise.all([approve(), approve()])
+    const blocked = await Promise.race([
+      inFlight.then(() => false),
+      sleep(300).then(() => true),
+    ])
+    expect(blocked).toBe(true)
+    released.resolve()
+    await holder
+
+    const clicks = await inFlight
+    expect(clicks.map((r) => r.status).toSorted((a, b) => a - b)).toEqual([
+      200, 201,
+    ])
+    expect(clicks[0].body.value).toMatchObject({ status: "approved" })
+    expect(await actionsOf(number.id)).toEqual(["approve"])
+
+    await request(app)
+      .post(`/values/${number.id}/review`)
+      .send({ action: "correct", value: "INV-2025-0848" })
+    expect((await approve()).status).toBe(201)
+    expect(await actionsOf(number.id)).toEqual([
+      "approve",
+      "correct",
+      "approve",
+    ])
+  })
+
+  it("confirms a carried approval with an approval of its own", async () => {
+    const { documentId, values } = await extractedInvoice()
+    const v1Number = values.find((v) => v.field === "invoice_number")!
+    await request(app)
+      .post(`/values/${v1Number.id}/review`)
+      .send({ action: "approve" })
+    const v2 = await upload(
+      `/documents/${documentId}/versions`,
+      fixture("invoice-001.v2")
+    )
+    const uploaded: UploadResult = v2.body
+    await extract(uploaded.version.id)
+    const view: DocumentView = (
+      await request(app).get(`/documents/${documentId}`)
+    ).body
+    const carried = view.values.find((v) => v.field === "invoice_number")!
+    expect(carried.status).toBe("carried_over")
+
+    const res = await request(app)
+      .post(`/values/${carried.id}/review`)
+      .send({ action: "approve" })
+    expect(res.status).toBe(201)
+    expect(res.body.value).toMatchObject({
+      status: "approved",
+      review: { carried: false },
     })
   })
 

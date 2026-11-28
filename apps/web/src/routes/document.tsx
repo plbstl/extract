@@ -102,6 +102,9 @@ function ValueCard({
   const [draft, setDraft] = useState(value.effectiveValue ?? "")
   const [note, setNote] = useState("")
   const gap = value.extracted.value === null
+  // Approving again would assert nothing new. After a correction, approving
+  // reverts to the extracted value; on a carried value it confirms it here.
+  const approved = value.review?.action === "approve" && !value.review.carried
   const corrected =
     value.review?.action === "correct" &&
     value.review.value !== value.extracted.value
@@ -177,7 +180,7 @@ function ValueCard({
             <Button
               size="xs"
               variant={value.status === "pending" ? "default" : "outline"}
-              disabled={review.isPending}
+              disabled={approved || review.isPending}
               onClick={() =>
                 review.mutate({
                   valueId: value.id,
@@ -185,7 +188,11 @@ function ValueCard({
                 })
               }
             >
-              {gap ? "Confirm not in document" : "Approve"}
+              {approved
+                ? "Approved"
+                : gap
+                  ? "Confirm not in document"
+                  : "Approve"}
             </Button>
             <Button
               size="xs"

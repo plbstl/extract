@@ -272,12 +272,14 @@ export type ReviewInput =
 
 export type ReviewResult =
   | { result: "created"; documentId: string }
+  | { result: "unchanged"; documentId: string }
   | { result: "not_found" }
   | { result: "not_current" }
   | { result: "invalid_value"; type: FieldType }
 
 // Reviews serialize with uploads on the document row: a review can't land on
-// a version that a committed upload has already replaced.
+// a version that a committed upload has already replaced. Reviews of one value
+// also serialize on its row, so the second click of a double click sees the first.
 export async function addReview(
   valueId: string,
   input: ReviewInput
@@ -287,7 +289,8 @@ export async function addReview(
       tx.raw.sql`
         SELECT ev.type, ev.value, v.document_id, v.number
         FROM extracted_values ev JOIN versions v ON v.id = ev.version_id
-        WHERE ev.id = ${valueId}`
+        WHERE ev.id = ${valueId}
+        FOR NO KEY UPDATE OF ev`
         .returnsRow({
           type: "pg/text@1",
           value: nullableText,
@@ -318,6 +321,30 @@ export async function addReview(
     if (input.action === "correct" && value === null)
       return { result: "invalid_value", type }
     const note = input.note?.trim() ? input.note.trim() : null
+    if (input.action === "approve") {
+      const [last] = await tx.query(
+        tx.raw.sql`
+          SELECT action, value, note, carried_from_review_id FROM reviews
+          WHERE value_id = ${valueId} ORDER BY id DESC LIMIT 1`
+          .returnsRow({
+            action: "pg/text@1",
+            value: nullableText,
+            note: nullableText,
+            carried_from_review_id: nullableInt,
+          })
+          .build()
+      )
+      // Repeating the latest approval asserts nothing new. A carried approval is
+      // not a repeat: approving it confirms the value on this version.
+      if (
+        last?.action === "approve" &&
+        last.carried_from_review_id === null &&
+        last.value === value &&
+        last.note === note
+      ) {
+        return { result: "unchanged", documentId: row.document_id }
+      }
+    }
     await tx.execute(
       tx.raw.sql`
         INSERT INTO reviews (value_id, action, value, note)
