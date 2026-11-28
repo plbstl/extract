@@ -1,0 +1,331 @@
+import {
+  canonicalize,
+  EXPECTED_FIELDS,
+  effectiveValue,
+  locate,
+  progress,
+  reviewStatus,
+  type DocumentType,
+  type FieldType,
+  type LatestReview,
+  type ReviewAction,
+  type ValueChange,
+} from "@workspace/core"
+import type {
+  DocumentSummary,
+  DocumentView,
+  ValueView,
+  VersionStatusView,
+} from "@workspace/core/api"
+
+import { param } from "@prisma/orm-postgres/relational-core/expression"
+
+import { db } from "./prisma/db.ts"
+
+const text = (value: string | null) => param(value, { codecId: "pg/text@1" })
+
+const nullableText = { codecId: "pg/text@1", nullable: true } as const
+const nullableInt = { codecId: "pg/int4@1", nullable: true } as const
+const iso = (value: unknown) => (value as Date).toISOString()
+
+const latest = (
+  action: unknown,
+  value: unknown,
+  carriedFrom: unknown
+): LatestReview =>
+  action === null
+    ? null
+    : {
+        action: action as ReviewAction,
+        value: value as string | null,
+        carriedFromReviewId: carriedFrom as number | null,
+      }
+
+export async function listDocuments(): Promise<DocumentSummary[]> {
+  const docs = await db.query(
+    db.raw.sql`
+      SELECT d.id, d.type, d.title, v.number, v.status, v.error, v.created_at,
+             (v.status = 'extracting' AND v.lease_until < now()) AS stalled
+      FROM documents d
+      JOIN LATERAL (SELECT * FROM versions WHERE document_id = d.id ORDER BY number DESC LIMIT 1) v ON true
+      ORDER BY d.created_at, d.id`
+      .returnsRow({
+        id: "pg/text@1",
+        type: "pg/text@1",
+        title: "pg/text@1",
+        number: "pg/int4@1",
+        status: "pg/text@1",
+        error: nullableText,
+        created_at: "pg/timestamptz-date@1",
+        stalled: { codecId: "pg/bool@1", nullable: true },
+      })
+      .build()
+  )
+  const values = await db.query(
+    db.raw.sql`
+      SELECT d.id AS document_id, ev.value, r.action, r.value AS review_value, r.carried_from_review_id
+      FROM documents d
+      JOIN LATERAL (SELECT id FROM versions WHERE document_id = d.id ORDER BY number DESC LIMIT 1) v ON true
+      JOIN extracted_values ev ON ev.version_id = v.id
+      LEFT JOIN LATERAL (
+        SELECT action, value, carried_from_review_id FROM reviews
+        WHERE value_id = ev.id ORDER BY id DESC LIMIT 1
+      ) r ON true`
+      .returnsRow({
+        document_id: "pg/text@1",
+        value: nullableText,
+        action: nullableText,
+        review_value: nullableText,
+        carried_from_review_id: nullableInt,
+      })
+      .build()
+  )
+  return docs.map((d) => ({
+    id: d.id as string,
+    type: d.type as DocumentType,
+    title: d.title as string,
+    version: {
+      number: d.number as number,
+      status: d.status as VersionStatusView,
+      stalled: d.stalled === true,
+      error: d.error as string | null,
+      createdAt: iso(d.created_at),
+    },
+    progress: progress(
+      values
+        .filter((v) => v.document_id === d.id)
+        .map((v) => ({
+          value: v.value as string | null,
+          latestReview: latest(
+            v.action,
+            v.review_value,
+            v.carried_from_review_id
+          ),
+        }))
+    ),
+  }))
+}
+
+// `number` null means the current version.
+export async function getDocumentView(
+  documentId: string,
+  number: number | null = null
+): Promise<DocumentView | null> {
+  const versions = await db.query(
+    db.raw.sql`
+      SELECT d.type, d.title, v.id, v.number, v.status, v.error, v.created_at, v.text, v.text_sha256,
+             (v.status = 'extracting' AND v.lease_until < now()) AS stalled
+      FROM documents d JOIN versions v ON v.document_id = d.id
+      WHERE d.id = ${documentId} ORDER BY v.number`
+      .returnsRow({
+        type: "pg/text@1",
+        title: "pg/text@1",
+        id: "pg/text@1",
+        number: "pg/int4@1",
+        status: "pg/text@1",
+        error: nullableText,
+        created_at: "pg/timestamptz-date@1",
+        text: nullableText,
+        text_sha256: nullableText,
+        stalled: { codecId: "pg/bool@1", nullable: true },
+      })
+      .build()
+  )
+  const current = versions.at(-1)
+  const version =
+    number === null ? current : versions.find((v) => v.number === number)
+  if (!current || !version) return null
+
+  const rows = await db.query(
+    db.raw.sql`
+      SELECT ev.id, ev.field, ev.type, ev.value, ev.quote, ev.gap_reason, ev.change,
+             r.action, r.value AS review_value, r.note, r.carried_from_review_id, r.created_at AS reviewed_at,
+             pv.value AS prev_value, pv.quote AS prev_quote, pvv.number AS prev_number,
+             pr.action AS prev_action, pr.value AS prev_review_value, pr.note AS prev_note
+      FROM extracted_values ev
+      LEFT JOIN LATERAL (
+        SELECT action, value, note, carried_from_review_id, created_at FROM reviews
+        WHERE value_id = ev.id ORDER BY id DESC LIMIT 1
+      ) r ON true
+      LEFT JOIN extracted_values pv ON pv.id = ev.previous_value_id
+      LEFT JOIN versions pvv ON pvv.id = pv.version_id
+      LEFT JOIN LATERAL (
+        SELECT action, value, note FROM reviews WHERE value_id = pv.id ORDER BY id DESC LIMIT 1
+      ) pr ON true
+      WHERE ev.version_id = ${version.id}`
+      .returnsRow({
+        id: "pg/text@1",
+        field: "pg/text@1",
+        type: "pg/text@1",
+        value: nullableText,
+        quote: nullableText,
+        gap_reason: nullableText,
+        change: "pg/text@1",
+        action: nullableText,
+        review_value: nullableText,
+        note: nullableText,
+        carried_from_review_id: nullableInt,
+        reviewed_at: { codecId: "pg/timestamptz-date@1", nullable: true },
+        prev_value: nullableText,
+        prev_quote: nullableText,
+        prev_number: nullableInt,
+        prev_action: nullableText,
+        prev_review_value: nullableText,
+        prev_note: nullableText,
+      })
+      .build()
+  )
+
+  const type = version.type as DocumentType
+  const order = EXPECTED_FIELDS[type].map((f) => f.field)
+  const text = version.text as string | null
+  const values: ValueView[] = rows
+    .map((r) => {
+      const review = latest(r.action, r.review_value, r.carried_from_review_id)
+      const prevReview = latest(r.prev_action, r.prev_review_value, null)
+      const quote = r.quote as string | null
+      return {
+        id: r.id as string,
+        field: r.field as string,
+        type: r.type as FieldType,
+        extracted: {
+          value: r.value as string | null,
+          quote,
+          gapReason: r.gap_reason as string | null,
+        },
+        effectiveValue: effectiveValue(r.value as string | null, review),
+        status: reviewStatus(review),
+        review: review && {
+          action: review.action,
+          value: review.value,
+          note: r.note as string | null,
+          carried: review.carriedFromReviewId !== null,
+          at: iso(r.reviewed_at),
+        },
+        change: r.change as ValueChange,
+        highlight: quote && text ? locate(quote, text) : null,
+        previous:
+          r.prev_number === null
+            ? null
+            : {
+                version: r.prev_number as number,
+                value: r.prev_value as string | null,
+                quote: r.prev_quote as string | null,
+                effectiveValue: effectiveValue(
+                  r.prev_value as string | null,
+                  prevReview
+                ),
+                review: prevReview && {
+                  action: prevReview.action,
+                  value: prevReview.value,
+                  note: r.prev_note as string | null,
+                },
+              },
+      }
+    })
+    .sort((a, b) => order.indexOf(a.field) - order.indexOf(b.field))
+
+  const previousExtracted = versions.findLast(
+    (v) => v.number < (version.number as number) && v.status === "extracted"
+  )
+  return {
+    id: documentId,
+    type,
+    title: version.title as string,
+    version: {
+      number: version.number as number,
+      status: version.status as VersionStatusView,
+      stalled: version.stalled === true,
+      error: version.error as string | null,
+      createdAt: iso(version.created_at),
+      isCurrent: version.id === current.id,
+      textUnchangedFrom:
+        previousExtracted &&
+        version.text_sha256 !== null &&
+        previousExtracted.text_sha256 === version.text_sha256
+          ? (previousExtracted.number as number)
+          : null,
+    },
+    versions: versions.map((v) => ({
+      number: v.number as number,
+      status: v.status as VersionStatusView,
+    })),
+    text,
+    values,
+    progress: progress(
+      rows.map((r) => ({
+        value: r.value as string | null,
+        latestReview: latest(
+          r.action,
+          r.review_value,
+          r.carried_from_review_id
+        ),
+      }))
+    ),
+  }
+}
+
+export type ReviewInput =
+  | { action: "approve"; note?: string | undefined }
+  | { action: "correct"; value: string; note?: string | undefined }
+
+export type ReviewResult =
+  | { result: "created"; documentId: string }
+  | { result: "not_found" }
+  | { result: "not_current" }
+  | { result: "invalid_value"; type: FieldType }
+
+// Reviews serialize with uploads on the document row: a review can't land on
+// a version that a committed upload has already replaced.
+export async function addReview(
+  valueId: string,
+  input: ReviewInput
+): Promise<ReviewResult> {
+  return db.transaction(async (tx) => {
+    const [row] = await tx.query(
+      tx.raw.sql`
+        SELECT ev.type, ev.value, v.document_id, v.number
+        FROM extracted_values ev JOIN versions v ON v.id = ev.version_id
+        WHERE ev.id = ${valueId}`
+        .returnsRow({
+          type: "pg/text@1",
+          value: nullableText,
+          document_id: "pg/text@1",
+          number: "pg/int4@1",
+        })
+        .build()
+    )
+    if (!row) return { result: "not_found" }
+    await tx.query(
+      tx.raw
+        .sql`SELECT id FROM documents WHERE id = ${row.document_id} FOR SHARE`
+        .returnsRow({ id: "pg/text@1" })
+        .build()
+    )
+    const [current] = await tx.query(
+      tx.raw
+        .sql`SELECT max(number) AS number FROM versions WHERE document_id = ${row.document_id}`
+        .returnsRow({ number: "pg/int4@1" })
+        .build()
+    )
+    if (current?.number !== row.number) return { result: "not_current" }
+
+    const type = row.type as FieldType
+    // Every review stores the value it asserts; an approval asserts the extracted one.
+    const value =
+      input.action === "approve"
+        ? (row.value as string | null)
+        : canonicalize(type, input.value)
+    if (input.action === "correct" && value === null)
+      return { result: "invalid_value", type }
+    const note = input.note?.trim() ? input.note.trim() : null
+    await tx.execute(
+      tx.raw.sql`
+        INSERT INTO reviews (value_id, action, value, note)
+        VALUES (${valueId}, ${input.action}, ${text(value)}, ${text(note)})`
+        .affectedCount()
+        .build()
+    )
+    return { result: "created", documentId: row.document_id as string }
+  })
+}
