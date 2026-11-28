@@ -17,7 +17,9 @@ const queue = new Queue(EXTRACTION_QUEUE, {
 
 const app = createApp({
   checks: {
-    postgres: async () => db.raw.sql`SELECT 1`,
+    // A raw template only builds a statement; execute it or the check never touches Postgres.
+    postgres: async () =>
+      db.execute(db.raw.sql`SELECT 1`.affectedCount().build()),
     redis: async () => redis.ping(),
   },
 })
