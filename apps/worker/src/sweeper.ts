@@ -23,9 +23,11 @@ export async function enqueue(
 // in Postgres are the pending messages, whatever Redis remembers.
 export async function sweepOnce(queue: Queue) {
   const result = await sweep()
-  for (const { versionId, attempt } of result.queued) {
-    await enqueue(queue, versionId, attempt)
-  }
+  await Promise.all(
+    result.queued.map(({ versionId, attempt }) =>
+      enqueue(queue, versionId, attempt)
+    )
+  )
   return result
 }
 

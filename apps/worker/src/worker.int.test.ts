@@ -1,3 +1,5 @@
+// Polling and lease steps are sequential by design.
+/* oxlint-disable no-await-in-loop */
 import { createHash } from "node:crypto"
 import { readFileSync } from "node:fs"
 import { setTimeout as sleep } from "node:timers/promises"
