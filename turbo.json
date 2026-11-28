@@ -22,6 +22,15 @@
     },
     "test": {
       "dependsOn": ["^test"]
+    },
+    "db:prepare": {
+      "cache": false,
+      "passThroughEnv": ["DATABASE_URL"]
+    },
+    "test:integration": {
+      "dependsOn": ["@workspace/db#db:prepare"],
+      "cache": false,
+      "passThroughEnv": ["DATABASE_URL", "REDIS_URL"]
     }
   }
 }

@@ -4,14 +4,16 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./testing": "./src/testing.ts"
   },
   "scripts": {
     "build": "prisma contract emit",
     "migration:status": "prisma migration status",
     "lint": "oxlint",
     "format": "oxfmt",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "db:prepare": "node scripts/prepare-test-db.ts"
   },
   "dependencies": {
     "@prisma/orm-postgres": "8.0.0-rc.25",
