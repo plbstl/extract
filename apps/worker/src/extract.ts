@@ -1,0 +1,81 @@
+import Anthropic from "@anthropic-ai/sdk"
+import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod"
+
+import {
+  buildPrompt,
+  outputSchema,
+  type DocumentType,
+  type ModelField,
+} from "@workspace/core"
+
+export type ExtractionCall = {
+  prompt: unknown
+  response: unknown
+  fields: Record<string, ModelField> | null
+  error: string | null
+}
+
+export type Extractor = (
+  type: DocumentType,
+  text: string,
+  signal: AbortSignal
+) => Promise<ExtractionCall>
+
+// No thinking, effort or temperature: the model's defaults. The SDK default
+// timeout, retried, would hold a heartbeated lease for half an hour.
+export function claudeExtractor(options: {
+  apiKey: string | undefined
+  model: string
+}): Extractor {
+  const client = options.apiKey
+    ? new Anthropic({ apiKey: options.apiKey, timeout: 90_000, maxRetries: 2 })
+    : null
+  return async (type, text, signal) => {
+    const { system, user } = buildPrompt(type, text)
+    const format = zodOutputFormat(outputSchema(type))
+    const request = {
+      model: options.model,
+      max_tokens: 16_000,
+      system,
+      messages: [{ role: "user" as const, content: user }],
+      output_config: { format },
+    }
+    const prompt = { ...request, output_config: { format: format.schema } }
+    if (!client) {
+      return {
+        prompt,
+        response: null,
+        fields: null,
+        error: "ANTHROPIC_API_KEY is not set",
+      }
+    }
+    try {
+      const response = await client.messages.parse(request, { signal })
+      const fail = (error: string) => ({
+        prompt,
+        response,
+        fields: null,
+        error,
+      })
+      if (response.stop_reason === "refusal")
+        return fail("the model declined the request")
+      if (response.stop_reason === "max_tokens")
+        return fail("the response hit max_tokens")
+      if (!response.parsed_output)
+        return fail("the response did not match the output schema")
+      return { prompt, response, fields: response.parsed_output, error: null }
+    } catch (err) {
+      if (signal.aborted) throw err
+      if (err instanceof Anthropic.APIError) {
+        return {
+          prompt,
+          response: null,
+          fields: null,
+          error:
+            `Anthropic API error ${err.status ?? ""}: ${err.message}`.trim(),
+        }
+      }
+      throw err
+    }
+  }
+}

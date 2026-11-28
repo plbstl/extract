@@ -1,0 +1,144 @@
+import { createHash } from "node:crypto"
+
+import {
+  EXPECTED_FIELDS,
+  gapReason,
+  normalize,
+  validateField,
+} from "@workspace/core"
+import {
+  claim,
+  commitExtraction,
+  failAttempt,
+  heartbeat,
+  recordPrompt,
+  saveText,
+  type ExtractedValueInput,
+} from "@workspace/db"
+
+import type { Extractor } from "./extract.ts"
+
+export type ProcessDeps = {
+  model: string
+  extract: Extractor
+  parse: (bytes: Uint8Array) => Promise<string>
+  // Aborted on SIGTERM; the caller then releases the lease.
+  shutdown?: AbortSignal
+  inFlight?: Map<string, number>
+  heartbeatMs?: number
+  deadlineMs?: number
+}
+
+export type ProcessOutcome = "skipped" | "extracted" | "failed" | "discarded"
+
+class LeaseLost extends Error {}
+class DeadlinePassed extends Error {}
+
+const message = (err: unknown) =>
+  err instanceof Error ? err.message : String(err)
+const sha256 = (text: string) => createHash("sha256").update(text).digest("hex")
+
+export async function processVersion(
+  versionId: string,
+  deps: ProcessDeps
+): Promise<ProcessOutcome> {
+  const claimed = await claim(versionId, deps.model)
+  // Stale job: done, superseded, or claimed elsewhere.
+  if (!claimed) return "skipped"
+  const { attempt } = claimed
+
+  const local = new AbortController()
+  const signal = deps.shutdown
+    ? AbortSignal.any([local.signal, deps.shutdown])
+    : local.signal
+  const deadline = setTimeout(
+    () =>
+      local.abort(
+        new DeadlinePassed("the attempt passed its 5-minute deadline")
+      ),
+    deps.deadlineMs ?? 300_000
+  )
+  const beat = setInterval(() => {
+    heartbeat(versionId, attempt)
+      .then((alive) => alive || local.abort(new LeaseLost()))
+      .catch(() => {})
+  }, deps.heartbeatMs ?? 10_000)
+  deps.inFlight?.set(versionId, attempt)
+
+  try {
+    let text = claimed.text
+    if (text === null) {
+      try {
+        text = await deps.parse(claimed.pdf)
+      } catch (err) {
+        await failAttempt(
+          versionId,
+          attempt,
+          `could not parse the PDF: ${message(err)}`
+        )
+        return "failed"
+      }
+      if (normalize(text) === "") {
+        await failAttempt(
+          versionId,
+          attempt,
+          "no text layer: scanned PDFs are not supported"
+        )
+        return "failed"
+      }
+      await saveText(versionId, attempt, text, sha256(normalize(text)))
+    }
+
+    const call = await deps.extract(claimed.documentType, text, signal)
+    await recordPrompt(versionId, attempt, call.prompt)
+    if (call.error !== null || call.fields === null) {
+      const failed = await failAttempt(
+        versionId,
+        attempt,
+        call.error ?? "no output",
+        call.response
+      )
+      return failed ? "failed" : "discarded"
+    }
+
+    const fields = call.fields
+    const values: ExtractedValueInput[] = EXPECTED_FIELDS[
+      claimed.documentType
+    ].map(({ field, type }) => {
+      const result = validateField(type, fields[field], text)
+      return result.ok
+        ? {
+            field,
+            type,
+            value: result.value,
+            quote: result.quote,
+            gapReason: null,
+          }
+        : {
+            field,
+            type,
+            value: null,
+            quote: null,
+            gapReason: gapReason(result),
+          }
+    })
+    return (await commitExtraction(versionId, attempt, values, call.response))
+      ? "extracted"
+      : "discarded"
+  } catch (err) {
+    if (deps.shutdown?.aborted) return "skipped"
+    if (local.signal.reason instanceof LeaseLost) return "discarded"
+    const reason =
+      local.signal.reason instanceof DeadlinePassed
+        ? local.signal.reason.message
+        : `internal error: ${message(err)}`
+    // If this write fails too, the lease expires and the sweeper takes over.
+    return (await failAttempt(versionId, attempt, reason))
+      ? "failed"
+      : "discarded"
+  } finally {
+    clearInterval(beat)
+    clearTimeout(deadline)
+    deps.inFlight?.delete(versionId)
+  }
+}
