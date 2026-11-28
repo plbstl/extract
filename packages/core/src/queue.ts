@@ -15,3 +15,12 @@ export function extractionJobId(versionId: string, attempt: number): string {
   }
   return `${versionId}.${attempt + 1}`
 }
+
+// Retry policy belongs to Postgres. BullMQ also ignores an add whose jobId it
+// still holds, so a kept job (one that threw before its claim, say) would block
+// the sweeper's re-add of the same id.
+export const EXTRACTION_JOB_OPTIONS = {
+  attempts: 1,
+  removeOnComplete: true,
+  removeOnFail: true,
+} as const

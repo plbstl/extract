@@ -1,0 +1,383 @@
+import {
+  decideCarryOver,
+  type DocumentType,
+  type FieldType,
+  type PreviousValue,
+  type ReviewAction,
+} from "@workspace/core"
+
+import { param } from "@prisma/orm-postgres/relational-core/expression"
+
+import { db } from "./prisma/db.ts"
+
+// Bare interpolations infer their codec from the value, which null has none of.
+const text = (value: string | null) => param(value, { codecId: "pg/text@1" })
+const json = (value: unknown) => param(value ?? null, { codecId: "pg/jsonb@1" })
+
+// The version state machine (docs/architecture.md §2). Every write a worker makes
+// after its claim carries the fence `id = $v AND attempt = $a AND status = 'extracting'`.
+
+export const LEASE_SECONDS = 30
+export const MAX_LOST_LEASES = 3
+
+export type VersionStatus =
+  | "queued"
+  | "extracting"
+  | "extracted"
+  | "failed"
+  | "superseded"
+
+export type Claim = {
+  versionId: string
+  attempt: number
+  documentId: string
+  documentType: DocumentType
+  number: number
+  pdf: Uint8Array
+  text: string | null
+}
+
+export async function claim(
+  versionId: string,
+  model: string
+): Promise<Claim | null> {
+  return db.transaction(async (tx) => {
+    const [claimed] = await tx.query(
+      tx.raw.sql`
+        UPDATE versions
+        SET status = 'extracting', attempt = attempt + 1,
+            lease_until = now() + make_interval(secs => ${LEASE_SECONDS})
+        WHERE id = ${versionId} AND status = 'queued'
+        RETURNING attempt`
+        .returnsRow({ attempt: "pg/int4@1" })
+        .build()
+    )
+    if (!claimed) return null
+    const [row] = await tx.query(
+      tx.raw.sql`
+        SELECT v.document_id, d.type, v.number, v.pdf, v.text
+        FROM versions v JOIN documents d ON d.id = v.document_id
+        WHERE v.id = ${versionId}`
+        .returnsRow({
+          document_id: "pg/text@1",
+          type: "pg/text@1",
+          number: "pg/int4@1",
+          pdf: "pg/bytea@1",
+          text: { codecId: "pg/text@1", nullable: true },
+        })
+        .build()
+    )
+    if (!row) return null
+    await tx.execute(
+      tx.raw.sql`
+        INSERT INTO extraction_attempts (version_id, attempt, model, outcome)
+        VALUES (${versionId}, ${claimed.attempt}, ${model}, 'running')`
+        .affectedCount()
+        .build()
+    )
+    return {
+      versionId,
+      attempt: claimed.attempt,
+      documentId: row.document_id as string,
+      documentType: row.type as DocumentType,
+      number: row.number as number,
+      pdf: row.pdf as Uint8Array,
+      text: row.text as string | null,
+    }
+  })
+}
+
+// Written once: a retry validates against the same string the reviewer reads.
+export async function saveText(
+  versionId: string,
+  attempt: number,
+  text: string,
+  textSha256: string
+): Promise<boolean> {
+  const { affectedRows } = await db.execute(
+    db.raw.sql`
+      UPDATE versions SET text = ${text}, text_sha256 = ${textSha256}
+      WHERE id = ${versionId} AND attempt = ${attempt}
+        AND status = 'extracting' AND text IS NULL`
+      .affectedCount()
+      .build()
+  )
+  return affectedRows === 1
+}
+
+export async function heartbeat(
+  versionId: string,
+  attempt: number
+): Promise<boolean> {
+  const { affectedRows } = await db.execute(
+    db.raw.sql`
+      UPDATE versions SET lease_until = now() + make_interval(secs => ${LEASE_SECONDS})
+      WHERE id = ${versionId} AND attempt = ${attempt} AND status = 'extracting'`
+      .affectedCount()
+      .build()
+  )
+  return affectedRows === 1
+}
+
+export async function recordPrompt(
+  versionId: string,
+  attempt: number,
+  prompt: unknown
+): Promise<void> {
+  await db.execute(
+    db.raw.sql`
+      UPDATE extraction_attempts SET prompt = ${json(prompt)}
+      WHERE version_id = ${versionId} AND attempt = ${attempt}`
+      .affectedCount()
+      .build()
+  )
+}
+
+export type ExtractedValueInput = {
+  field: string
+  type: FieldType
+  value: string | null
+  quote: string | null
+  gapReason: string | null
+}
+
+// One transaction: values, carried reviews, status and the attempt record land
+// together or not at all. Returns false when the fence rejects a stale worker.
+export async function commitExtraction(
+  versionId: string,
+  attempt: number,
+  values: ExtractedValueInput[],
+  response: unknown
+): Promise<boolean> {
+  const committed = await db.transaction(async (tx) => {
+    const [version] = await tx.query(
+      tx.raw.sql`
+        SELECT document_id, number, text FROM versions
+        WHERE id = ${versionId} AND attempt = ${attempt} AND status = 'extracting'
+        FOR NO KEY UPDATE`
+        .returnsRow({
+          document_id: "pg/text@1",
+          number: "pg/int4@1",
+          text: { codecId: "pg/text@1", nullable: true },
+        })
+        .build()
+    )
+    if (!version) return false
+
+    const previousRows = await tx.query(
+      tx.raw.sql`
+        SELECT ev.id, ev.field, ev.value, ev.quote,
+               r.id AS review_id, r.action, r.value AS review_value, r.note
+        FROM extracted_values ev
+        LEFT JOIN LATERAL (
+          SELECT id, action, value, note FROM reviews
+          WHERE value_id = ev.id ORDER BY id DESC LIMIT 1
+        ) r ON true
+        WHERE ev.version_id = (
+          SELECT id FROM versions
+          WHERE document_id = ${version.document_id} AND number < ${version.number}
+            AND status = 'extracted'
+          ORDER BY number DESC LIMIT 1
+        )`
+        .returnsRow({
+          id: "pg/text@1",
+          field: "pg/text@1",
+          value: { codecId: "pg/text@1", nullable: true },
+          quote: { codecId: "pg/text@1", nullable: true },
+          review_id: { codecId: "pg/int4@1", nullable: true },
+          action: { codecId: "pg/text@1", nullable: true },
+          review_value: { codecId: "pg/text@1", nullable: true },
+          note: { codecId: "pg/text@1", nullable: true },
+        })
+        .build()
+    )
+    const previous: PreviousValue[] | null =
+      previousRows.length === 0
+        ? null
+        : previousRows.map((r) => ({
+            id: r.id as string,
+            field: r.field as string,
+            value: r.value as string | null,
+            quote: r.quote as string | null,
+            latestReview:
+              r.review_id === null
+                ? null
+                : {
+                    id: r.review_id as number,
+                    action: r.action as ReviewAction,
+                    value: r.review_value as string | null,
+                    note: r.note as string | null,
+                  },
+          }))
+
+    const decisions = decideCarryOver(
+      (version.text as string | null) ?? "",
+      values,
+      previous
+    )
+    for (const [i, value] of values.entries()) {
+      const decision = decisions[i]!
+      const [inserted] = await tx.query(
+        tx.raw.sql`
+          INSERT INTO extracted_values
+            (version_id, field, type, value, quote, gap_reason, previous_value_id, change)
+          VALUES (${versionId}, ${value.field}, ${value.type}, ${text(value.value)}, ${text(value.quote)},
+                  ${text(value.gapReason)}, ${text(decision.previousValueId)}, ${decision.change})
+          RETURNING id`
+          .returnsRow({ id: "pg/text@1" })
+          .build()
+      )
+      if (decision.carry && inserted) {
+        await tx.execute(
+          tx.raw.sql`
+            INSERT INTO reviews (value_id, action, value, note, carried_from_review_id)
+            VALUES (${inserted.id}, ${decision.carry.action}, ${text(decision.carry.value)},
+                    ${text(decision.carry.note)}, ${decision.carry.id})`
+            .affectedCount()
+            .build()
+        )
+      }
+    }
+    await tx.execute(
+      tx.raw.sql`
+        UPDATE versions SET status = 'extracted', lease_until = NULL, error = NULL
+        WHERE id = ${versionId}`
+        .affectedCount()
+        .build()
+    )
+    await finishAttempt(tx, versionId, attempt, "succeeded", null, response)
+    return true
+  })
+  if (!committed) await discardAttempt(versionId, attempt)
+  return committed
+}
+
+type Executor = Pick<typeof db, "execute" | "raw">
+
+async function finishAttempt(
+  q: Executor,
+  versionId: string,
+  attempt: number,
+  outcome: "succeeded" | "failed" | "abandoned" | "discarded",
+  error: string | null,
+  response: unknown
+) {
+  await q.execute(
+    q.raw.sql`
+      UPDATE extraction_attempts
+      SET outcome = ${outcome}, error = ${text(error)}, finished_at = now(),
+          response = COALESCE(${json(response)}, response)
+      WHERE version_id = ${versionId} AND attempt = ${attempt}`
+      .affectedCount()
+      .build()
+  )
+}
+
+const discardAttempt = (versionId: string, attempt: number) =>
+  finishAttempt(
+    db,
+    versionId,
+    attempt,
+    "discarded",
+    "superseded or fenced out",
+    undefined
+  )
+
+// A failure is a state: visible, with its reason, and retryable.
+export async function failAttempt(
+  versionId: string,
+  attempt: number,
+  error: string,
+  response?: unknown
+): Promise<boolean> {
+  const { affectedRows } = await db.execute(
+    db.raw.sql`
+      UPDATE versions SET status = 'failed', error = ${error}, lease_until = NULL
+      WHERE id = ${versionId} AND attempt = ${attempt} AND status = 'extracting'`
+      .affectedCount()
+      .build()
+  )
+  if (affectedRows === 1)
+    await finishAttempt(db, versionId, attempt, "failed", error, response)
+  else await discardAttempt(versionId, attempt)
+  return affectedRows === 1
+}
+
+// Graceful shutdown hands the version back at once instead of waiting out the lease.
+export async function releaseLease(
+  versionId: string,
+  attempt: number
+): Promise<void> {
+  const { affectedRows } = await db.execute(
+    db.raw.sql`
+      UPDATE versions SET status = 'queued', lease_until = NULL
+      WHERE id = ${versionId} AND attempt = ${attempt} AND status = 'extracting'`
+      .affectedCount()
+      .build()
+  )
+  if (affectedRows === 1)
+    await finishAttempt(
+      db,
+      versionId,
+      attempt,
+      "abandoned",
+      "worker shut down",
+      undefined
+    )
+}
+
+export type Sweep = {
+  requeued: string[]
+  failed: string[]
+  queued: { versionId: string; attempt: number }[]
+}
+
+// Expired leases go back to the queue, and the third lost lease fails the version
+// so a PDF that crashes the worker can't loop. Then every queued version is
+// returned for (re-)enqueueing; BullMQ drops adds whose jobId it still holds.
+export async function sweep(): Promise<Sweep> {
+  const expired = await db.query(
+    db.raw.sql`
+      UPDATE versions
+      SET lost_leases = lost_leases + 1, lease_until = NULL,
+          status = CASE WHEN lost_leases + 1 >= ${MAX_LOST_LEASES} THEN 'failed' ELSE 'queued' END,
+          error = CASE WHEN lost_leases + 1 >= ${MAX_LOST_LEASES}
+                       THEN ${`worker lost this version ${MAX_LOST_LEASES} times`} ELSE error END
+      WHERE status = 'extracting' AND lease_until < now()
+      RETURNING id, attempt, status`
+      .returnsRow({
+        id: "pg/text@1",
+        attempt: "pg/int4@1",
+        status: "pg/text@1",
+      })
+      .build()
+  )
+  for (const row of expired) {
+    await finishAttempt(
+      db,
+      row.id as string,
+      row.attempt as number,
+      "abandoned",
+      "lease expired",
+      undefined
+    )
+  }
+  const queued = await db.query(
+    db.raw
+      .sql`SELECT id, attempt FROM versions WHERE status = 'queued' ORDER BY created_at`
+      .returnsRow({ id: "pg/text@1", attempt: "pg/int4@1" })
+      .build()
+  )
+  return {
+    requeued: expired
+      .filter((r) => r.status === "queued")
+      .map((r) => r.id as string),
+    failed: expired
+      .filter((r) => r.status === "failed")
+      .map((r) => r.id as string),
+    queued: queued.map((r) => ({
+      versionId: r.id as string,
+      attempt: r.attempt as number,
+    })),
+  }
+}
