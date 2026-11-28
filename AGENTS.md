@@ -26,7 +26,7 @@ PDF -> LLM field extraction with human review. Turborepo + pnpm workspaces. The 
 
 ## Conventions
 
-- Node runs TS natively (`erasableSyntaxOnly`): `.ts` import extensions, `import type` for types, no enums, decorators or parameter properties. No tsconfig paths: use `#lib/*` subpath imports inside apps.
+- Node runs TS natively (`erasableSyntaxOnly`): `.ts` import extensions, `import type` for types, no enums, decorators or parameter properties. No tsconfig paths: use `#lib/*` subpath imports inside the Node apps. `apps/web` is the exception: Vite resolves shadcn's `@/*` and `@workspace/ui/*` paths. It imports `@workspace/core/api` (types only), never the core root, which pulls chrono-node.
 - Small conventional commits, one concern each.
 - Comments explain why, never what.
 
