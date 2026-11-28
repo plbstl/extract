@@ -4,7 +4,7 @@ PDF -> LLM field extraction with human review. Turborepo + pnpm workspaces. The 
 
 ## Layout
 
-- `apps/api`: Express 5 API. `apps/web`: Vite + React SPA. Worker app: undecided, update this line when decided.
+- `apps/api`: Express 5 API. `apps/worker`: BullMQ worker, sweeper, PDF parsing and the Claude call; the only app that depends on unpdf and the Anthropic SDK. `apps/web`: Vite + React SPA. Design and rationale: `docs/architecture.md`.
 - `packages/core`: pure domain logic, no IO. `packages/db`: Prisma schema and client. `packages/config`: shared tsconfig. `packages/ui`: shadcn components.
 
 ## Commands
@@ -17,7 +17,7 @@ PDF -> LLM field extraction with human review. Turborepo + pnpm workspaces. The 
 
 - Postgres is the queue of record. Redis jobs carry only `{ versionId }`.
 - Evidence must be a verbatim quote found in that version's parsed text, else the field is a gap.
-- `UNIQUE(versionId, field)` on values. Extraction must be idempotent.
+- `UNIQUE(versionId, field)` on `extracted_values`. Extraction must be idempotent.
 - Carry-over compares quotes against text, never offsets.
 - Reviews are append-only. Effective value = latest review, else the extracted value.
 - Details and fixture traps: the `extraction-invariants` skill.
