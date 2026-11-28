@@ -2,18 +2,25 @@ import { createNodeRedisClient, Queue } from "bullmq"
 import { createClient } from "redis"
 
 import { loadEnv } from "#lib/env.ts"
-import { EXTRACTION_QUEUE } from "@workspace/core"
+import {
+  EXTRACTION_JOB_OPTIONS,
+  EXTRACTION_QUEUE,
+  extractionJobId,
+  type ExtractionJob,
+} from "@workspace/core"
 import { db } from "@workspace/db"
 import { createApp } from "./app.ts"
 
 const env = loadEnv()
 
 const redis = createClient({ url: env.REDIS_URL })
+redis.on("error", (err) => console.error("redis:", err.message))
 await redis.connect()
 
 const queue = new Queue(EXTRACTION_QUEUE, {
   connection: createNodeRedisClient(redis),
 })
+queue.on("error", (err) => console.error("queue:", err.message))
 
 const app = createApp({
   checks: {
@@ -21,6 +28,18 @@ const app = createApp({
     postgres: async () =>
       db.execute(db.raw.sql`SELECT 1`.affectedCount().build()),
     redis: async () => redis.ping(),
+  },
+  // Not awaited: the version is committed, and if this add is lost the worker's sweep re-adds it.
+  enqueue: (versionId, attempt) => {
+    const job: ExtractionJob = { versionId }
+    queue
+      .add("extract", job, {
+        ...EXTRACTION_JOB_OPTIONS,
+        jobId: extractionJobId(versionId, attempt),
+      })
+      .catch((err: unknown) =>
+        console.error("enqueue:", err instanceof Error ? err.message : err)
+      )
   },
 })
 const server = app.listen(env.PORT, () =>
