@@ -40,4 +40,5 @@ jobs:
           cache: true
           require-lockfile: true
       - run: pnpm turbo run lint typecheck test build
-      - run: pnpm turbo run test:integration
+      # The suites share app_test and Redis db 1, so they run one package at a time.
+      - run: pnpm turbo run test:integration --concurrency=1
