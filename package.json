@@ -19,7 +19,16 @@
     "typescript": "7.0.2"
   },
   "packageManager": "pnpm@12.23.0",
-  "engines": {
-    "node": ">=26.13.1"
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": "26.13.1",
+      "onFail": "download"
+    },
+    "packageManager": {
+      "name": "pnpm",
+      "version": "12.23.0",
+      "onFail": "download"
+    }
   }
 }
