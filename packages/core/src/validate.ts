@@ -1,6 +1,6 @@
 import { canonicalize, casefold, numbersIn } from "./canonical.ts"
 import { dateInText, isoDate } from "./dates.ts"
-import type { FieldType } from "./fields.ts"
+import type { FieldType } from "./types.ts"
 import { locate, normalize } from "./normalize.ts"
 
 export const GAP_CODES = [

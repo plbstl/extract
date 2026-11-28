@@ -1,5 +1,5 @@
 import { isoDate } from "./dates.ts"
-import type { FieldType } from "./fields.ts"
+import type { FieldType } from "./types.ts"
 import { normalize } from "./normalize.ts"
 
 const DECIMAL = /^-?\d+(?:\.\d+)?$/

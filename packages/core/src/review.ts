@@ -1,7 +1,4 @@
-export const REVIEW_ACTIONS = ["approve", "correct"] as const
-export type ReviewAction = (typeof REVIEW_ACTIONS)[number]
-
-export type ReviewStatus = "pending" | "approved" | "corrected" | "carried_over"
+import type { Progress, ReviewAction, ReviewStatus } from "./types.ts"
 
 export type LatestReview = {
   action: ReviewAction
@@ -21,15 +18,6 @@ export const effectiveValue = (
   extracted: string | null,
   latest: LatestReview
 ): string | null => (latest ? latest.value : extracted)
-
-export type Progress = {
-  pending: number
-  approved: number
-  corrected: number
-  carriedOver: number
-  gaps: number
-  total: number
-}
 
 export function progress(
   values: { value: string | null; latestReview: LatestReview }[]

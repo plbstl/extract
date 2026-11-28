@@ -67,7 +67,7 @@ export function normalizeWithMap(input: string): NormalizedText {
 
 export const normalize = (input: string): string => normalizeWithMap(input).text
 
-export type TextRange = { start: number; end: number }
+import type { TextRange } from "./types.ts"
 
 // The [start, end) range of the quote in the original text, for highlighting.
 // Computed on read: ranges are never stored or compared across versions.

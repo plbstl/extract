@@ -1,18 +1,12 @@
 import { z } from "zod"
 
 import expected from "../../../fixtures/expected-fields.json" with { type: "json" }
-
-export const DOCUMENT_TYPES = ["invoice", "lease", "market_report"] as const
-export type DocumentType = (typeof DOCUMENT_TYPES)[number]
-
-export const FIELD_TYPES = [
-  "string",
-  "date",
-  "money",
-  "number",
-  "percent",
-] as const
-export type FieldType = (typeof FIELD_TYPES)[number]
+import {
+  DOCUMENT_TYPES,
+  FIELD_TYPES,
+  type DocumentType,
+  type FieldType,
+} from "./types.ts"
 
 export type FieldDef = { field: string; type: FieldType }
 

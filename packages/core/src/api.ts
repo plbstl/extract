@@ -1,9 +1,14 @@
 // Response shapes shared by apps/api and apps/web. Types only: the web imports
 // this subpath and nothing in it may pull runtime code (chrono-node above all).
-import type { DocumentType, FieldType } from "./fields.ts"
-import type { ValueChange } from "./carryover.ts"
-import type { TextRange } from "./normalize.ts"
-import type { Progress, ReviewAction, ReviewStatus } from "./review.ts"
+import type {
+  DocumentType,
+  FieldType,
+  Progress,
+  ReviewAction,
+  ReviewStatus,
+  TextRange,
+  ValueChange,
+} from "./types.ts"
 
 export type {
   DocumentType,

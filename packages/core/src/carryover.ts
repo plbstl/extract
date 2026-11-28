@@ -1,9 +1,7 @@
 import { sameValue } from "./canonical.ts"
-import type { FieldType } from "./fields.ts"
+import type { FieldType } from "./types.ts"
 import { normalize } from "./normalize.ts"
-import type { ReviewAction } from "./review.ts"
-
-export type ValueChange = "new" | "unchanged" | "changed"
+import type { ReviewAction, ValueChange } from "./types.ts"
 
 export type ReviewToCarry = {
   id: number

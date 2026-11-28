@@ -1,6 +1,7 @@
 import { z } from "zod"
 
-import { EXPECTED_FIELDS, type DocumentType, type FieldType } from "./fields.ts"
+import { EXPECTED_FIELDS } from "./fields.ts"
+import type { DocumentType, FieldType } from "./types.ts"
 
 const modelField = z.object({
   value: z.string().nullable(),
