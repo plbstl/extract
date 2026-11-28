@@ -7,7 +7,7 @@ import {
 } from "@workspace/core"
 import { sweep } from "@workspace/db"
 
-export async function enqueue(
+async function enqueue(
   queue: Queue,
   versionId: string,
   attempt: number

@@ -16,7 +16,7 @@ import { isActive } from "@/lib/format.ts"
 
 const POLL_MS = 2000
 
-export const documentKeys = {
+const documentKeys = {
   all: ["documents"] as const,
   detail: (id: string) => ["documents", id] as const,
   progress: (id: string) => ["documents", id, "progress"] as const,

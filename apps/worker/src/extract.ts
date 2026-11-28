@@ -8,7 +8,7 @@ import {
   type ModelField,
 } from "@workspace/core"
 
-export type ExtractionCall = {
+type ExtractionCall = {
   prompt: unknown
   response: unknown
   fields: Record<string, ModelField> | null
