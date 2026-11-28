@@ -26,6 +26,7 @@
   "devDependencies": {
     "@prisma/cli-engine": "0.10.4",
     "@types/node": "catalog:",
+    "@types/pg": "8.23.1",
     "@workspace/config": "workspace:*",
     "prisma": "8.0.0-rc.36",
     "vitest": "catalog:"
