@@ -9,7 +9,10 @@
   "sortPackageJson": false,
   "sortTailwindcss": {
     "stylesheet": "packages/ui/src/styles/globals.css",
-    "functions": ["cn", "cva"]
+    "functions": [
+      "cn",
+      "cva"
+    ]
   },
   "ignorePatterns": [
     "dist/",
@@ -17,6 +20,9 @@
     ".turbo/",
     "coverage/",
     "pnpm-lock.yaml",
-    ".pnpm-store/"
+    ".pnpm-store/",
+    "packages/db/migrations/",
+    "packages/db/src/prisma/contract.json",
+    "packages/db/src/prisma/contract.d.ts"
   ]
 }
