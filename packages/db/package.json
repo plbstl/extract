@@ -13,7 +13,9 @@
     "lint": "oxlint",
     "format": "oxfmt",
     "typecheck": "tsc --noEmit",
-    "db:prepare": "node scripts/prepare-test-db.ts"
+    "db:prepare": "node scripts/prepare-test-db.ts",
+    "db:seed": "node scripts/seed.ts",
+    "db:migrate": "prisma db migrate --no-advance-ref"
   },
   "dependencies": {
     "@prisma/orm-postgres": "8.0.0-rc.25",
