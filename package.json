@@ -18,7 +18,6 @@
     "turbo": "2.11.13",
     "typescript": "7.0.2"
   },
-  "packageManager": "pnpm@12.23.0",
   "devEngines": {
     "runtime": {
       "name": "node",
