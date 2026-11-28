@@ -7,11 +7,7 @@ import {
 } from "@workspace/core"
 import { sweep } from "@workspace/db"
 
-async function enqueue(
-  queue: Queue,
-  versionId: string,
-  attempt: number
-) {
+async function enqueue(queue: Queue, versionId: string, attempt: number) {
   const job: ExtractionJob = { versionId }
   await queue.add("extract", job, {
     ...EXTRACTION_JOB_OPTIONS,
