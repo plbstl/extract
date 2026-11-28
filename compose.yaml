@@ -24,7 +24,12 @@ services:
   migrate:
     build: { context: ., target: app }
     image: extract-app
-    command: ["sh", "-c", "pnpm --filter @workspace/db db:migrate && pnpm --filter @workspace/db db:seed"]
+    command:
+      [
+        "sh",
+        "-c",
+        "pnpm --filter @workspace/db db:migrate && pnpm --filter @workspace/db db:seed",
+      ]
     environment:
       DATABASE_URL: postgresql://postgres:postgres@postgres:5432/app
     depends_on:
