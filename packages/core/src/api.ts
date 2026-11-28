@@ -1,24 +1,16 @@
 // Response shapes shared by apps/api and apps/web. Types only: the web imports
 // this subpath and nothing in it may pull runtime code (chrono-node above all).
+import type { TextRange } from "./normalize.ts"
 import type {
   DocumentType,
   FieldType,
   Progress,
   ReviewAction,
   ReviewStatus,
-  TextRange,
   ValueChange,
 } from "./types.ts"
 
-export type {
-  DocumentType,
-  FieldType,
-  Progress,
-  ReviewAction,
-  ReviewStatus,
-  TextRange,
-  ValueChange,
-}
+export type * from "./types.ts"
 
 export type VersionStatusView =
   | "queued"

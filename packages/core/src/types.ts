@@ -18,7 +18,6 @@ export type ReviewAction = (typeof REVIEW_ACTIONS)[number]
 
 export type ReviewStatus = "pending" | "approved" | "corrected" | "carried_over"
 export type ValueChange = "new" | "unchanged" | "changed"
-export type TextRange = { start: number; end: number }
 
 export type Progress = {
   pending: number
