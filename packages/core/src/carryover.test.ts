@@ -61,9 +61,10 @@ const v2Values = {
   total_amount: "6126.45",
 } as Record<string, string>
 
-const values = EXPECTED_FIELDS.invoice.map((f) => ({
-  ...f,
-  value: v2Values[f.field] ?? null,
+const values = EXPECTED_FIELDS.invoice.map(({ field, type }) => ({
+  field,
+  type,
+  value: v2Values[field] ?? null,
 }))
 
 describe("decideCarryOver on the revised invoice", () => {
