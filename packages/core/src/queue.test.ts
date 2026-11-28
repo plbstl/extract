@@ -1,7 +1,26 @@
-import { expect, test } from "vitest"
+import { describe, expect, it } from "vitest"
 
-test("Math.sqrt works for perfect squares", () => {
-  expect(Math.sqrt(4)).toBe(2)
-  expect(Math.sqrt(144)).toBe(12)
-  expect(Math.sqrt(0)).toBe(0)
+import { extractionJobId } from "./queue.ts"
+
+describe("extractionJobId", () => {
+  it("names the claim the job will trigger", () => {
+    expect(extractionJobId("v-1", 0)).toBe("v-1.1")
+  })
+
+  it("never reuses the id of the job that triggered the previous claim", () => {
+    const first = extractionJobId("v-1", 0)
+    // After that claim fails and is retried, the row holds attempt 1.
+    const retry = extractionJobId("v-1", 1)
+    expect(retry).not.toBe(first)
+  })
+
+  it("never produces an integer-looking id, which BullMQ rejects", () => {
+    const id = extractionJobId("7", 0)
+    expect(String(Number.parseInt(id, 10))).not.toBe(id)
+  })
+
+  it("rejects ids BullMQ cannot store", () => {
+    expect(() => extractionJobId("a:b", 0)).toThrow(/cannot contain/)
+    expect(() => extractionJobId("v-1", -1)).toThrow()
+  })
 })
