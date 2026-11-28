@@ -1,0 +1,34 @@
+# extract
+
+PDF -> LLM field extraction with human review. Turborepo + pnpm workspaces. The brief is in docs/assignment.md.
+
+## Layout
+
+- `apps/api`: Express 5 API. `apps/web`: Vite + React SPA. Worker app: undecided, update this line when decided.
+- `packages/core`: pure domain logic, no IO. `packages/db`: Prisma schema and client. `packages/config`: shared tsconfig. `packages/ui`: shadcn components.
+
+## Commands
+
+- Copy `.env.example` to `.env` (only when no `.env`), then `pnpm infra` starts postgres + redis and `pnpm dev` runs the apps.
+- Before finishing any task: `pnpm lint && pnpm typecheck && pnpm test`. One package: `pnpm --filter <name> test`.
+- Add dependencies with `pnpm add -E` (exact versions). Versions shared by several packages go in the catalog in `pnpm-workspace.yaml`.
+
+## Invariants (do not violate)
+
+- Postgres is the queue of record. Redis jobs carry only `{ versionId }`.
+- Evidence must be a verbatim quote found in that version's parsed text, else the field is a gap.
+- `UNIQUE(versionId, field)` on values. Extraction must be idempotent.
+- Carry-over compares quotes against text, never offsets.
+- Reviews are append-only. Effective value = latest review, else the extracted value.
+- Details and fixture traps: the `extraction-invariants` skill.
+
+## Conventions
+
+- Node runs TS natively (`erasableSyntaxOnly`): `.ts` import extensions, `import type` for types, no enums, decorators or parameter properties. No tsconfig paths: use `#lib/*` subpath imports inside apps.
+- Small conventional commits, one concern each.
+- Comments explain why, never what.
+
+## Gotchas
+
+- Prisma 8 is an rc built around `prisma contract emit`. Read the `prisma-8` skill before touching `packages/db`.
+- BullMQ 6 runs on node-redis. Pass `connection: createNodeRedisClient(redisClient)` to every Queue and Worker. A Worker without an explicit connection throws.
