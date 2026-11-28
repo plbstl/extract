@@ -20,6 +20,12 @@
     ".pnpm-store/",
     "packages/db/migrations/",
     "packages/db/src/prisma/contract.json",
-    "packages/db/src/prisma/contract.d.ts"
+    "packages/db/src/prisma/contract.d.ts",
+    // Not ours to reformat: the skills skills-lock.json installs, the lock
+    // itself and the brief's fixtures. Our own skills are re-included.
+    ".agents/skills/*",
+    "!.agents/skills/extraction-invariants/",
+    "skills-lock.json",
+    "fixtures/"
   ]
 }
