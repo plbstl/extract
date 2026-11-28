@@ -11,6 +11,7 @@ node_modules
 dist
 dist-ssr
 *.local
+.claude/launch.json
 
 # env files (can opt-in for committing if needed)
 .env*
