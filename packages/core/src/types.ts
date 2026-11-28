@@ -16,8 +16,18 @@ export type FieldType = (typeof FIELD_TYPES)[number]
 export const REVIEW_ACTIONS = ["approve", "correct"] as const
 export type ReviewAction = (typeof REVIEW_ACTIONS)[number]
 
+export const VALUE_CHANGES = ["new", "unchanged", "changed"] as const
+export type ValueChange = (typeof VALUE_CHANGES)[number]
+
+export const VERSION_STATUSES = [
+  "queued",
+  "extracting",
+  "extracted",
+  "failed",
+  "superseded",
+] as const
+
 export type ReviewStatus = "pending" | "approved" | "corrected" | "carried_over"
-export type ValueChange = "new" | "unchanged" | "changed"
 
 export type Progress = {
   pending: number

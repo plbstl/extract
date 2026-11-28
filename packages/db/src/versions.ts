@@ -1,14 +1,16 @@
 import {
   decideCarryOver,
+  DOCUMENT_TYPES,
+  REVIEW_ACTIONS,
   type DocumentType,
   type FieldType,
   type PreviousValue,
-  type ReviewAction,
 } from "@workspace/core"
 
 import { param } from "@prisma/orm-postgres/relational-core/expression"
 
 import { db } from "./prisma/db.ts"
+import { oneOf } from "./rows.ts"
 
 // Bare interpolations infer their codec from the value, which null has none of.
 const text = (value: string | null) => param(value, { codecId: "pg/text@1" })
@@ -19,13 +21,6 @@ const json = (value: unknown) => param(value ?? null, { codecId: "pg/jsonb@1" })
 
 export const LEASE_SECONDS = 30
 export const MAX_LOST_LEASES = 3
-
-export type VersionStatus =
-  | "queued"
-  | "extracting"
-  | "extracted"
-  | "failed"
-  | "superseded"
 
 export type Claim = {
   versionId: string
@@ -78,11 +73,11 @@ export async function claim(
     return {
       versionId,
       attempt: claimed.attempt,
-      documentId: row.document_id as string,
-      documentType: row.type as DocumentType,
-      number: row.number as number,
-      pdf: row.pdf as Uint8Array,
-      text: row.text as string | null,
+      documentId: row.document_id,
+      documentType: oneOf(DOCUMENT_TYPES, row.type),
+      number: row.number,
+      pdf: row.pdf,
+      text: row.text,
     }
   })
 }
@@ -195,26 +190,22 @@ export async function commitExtraction(
       previousRows.length === 0
         ? null
         : previousRows.map((r) => ({
-            id: r.id as string,
-            field: r.field as string,
-            value: r.value as string | null,
-            quote: r.quote as string | null,
+            id: r.id,
+            field: r.field,
+            value: r.value,
+            quote: r.quote,
             latestReview:
-              r.review_id === null
+              r.review_id === null || r.action === null
                 ? null
                 : {
-                    id: r.review_id as number,
-                    action: r.action as ReviewAction,
-                    value: r.review_value as string | null,
-                    note: r.note as string | null,
+                    id: r.review_id,
+                    action: oneOf(REVIEW_ACTIONS, r.action),
+                    value: r.review_value,
+                    note: r.note,
                   },
           }))
 
-    const decisions = decideCarryOver(
-      (version.text as string | null) ?? "",
-      values,
-      previous
-    )
+    const decisions = decideCarryOver(version.text ?? "", values, previous)
     const rows = values.map((value, i) => {
       const decision = decisions[i]!
       return {
@@ -383,15 +374,8 @@ export async function sweep(): Promise<Sweep> {
       .build()
   )
   return {
-    requeued: expired
-      .filter((r) => r.status === "queued")
-      .map((r) => r.id as string),
-    failed: expired
-      .filter((r) => r.status === "failed")
-      .map((r) => r.id as string),
-    queued: queued.map((r) => ({
-      versionId: r.id as string,
-      attempt: r.attempt as number,
-    })),
+    requeued: expired.filter((r) => r.status === "queued").map((r) => r.id),
+    failed: expired.filter((r) => r.status === "failed").map((r) => r.id),
+    queued: queued.map((r) => ({ versionId: r.id, attempt: r.attempt })),
   }
 }

@@ -9,6 +9,7 @@
   },
   "scripts": {
     "build": "prisma contract emit",
+    "test": "vitest run",
     "migration:status": "prisma migration status",
     "lint": "oxlint",
     "format": "oxfmt",
@@ -26,6 +27,7 @@
     "@prisma/cli-engine": "0.10.4",
     "@types/node": "catalog:",
     "@workspace/config": "workspace:*",
-    "prisma": "8.0.0-rc.36"
+    "prisma": "8.0.0-rc.36",
+    "vitest": "catalog:"
   }
 }

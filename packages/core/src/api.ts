@@ -8,16 +8,12 @@ import type {
   ReviewAction,
   ReviewStatus,
   ValueChange,
+  VERSION_STATUSES,
 } from "./types.ts"
 
 export type * from "./types.ts"
 
-export type VersionStatusView =
-  | "queued"
-  | "extracting"
-  | "extracted"
-  | "failed"
-  | "superseded"
+export type VersionStatusView = (typeof VERSION_STATUSES)[number]
 
 export type ReviewView = {
   action: ReviewAction

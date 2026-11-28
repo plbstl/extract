@@ -1,44 +1,45 @@
 import {
   canonicalize,
+  DOCUMENT_TYPES,
   EXPECTED_FIELDS,
   effectiveValue,
+  FIELD_TYPES,
   locate,
   progress,
+  REVIEW_ACTIONS,
   reviewStatus,
-  type DocumentType,
+  VALUE_CHANGES,
+  VERSION_STATUSES,
   type FieldType,
   type LatestReview,
-  type ReviewAction,
-  type ValueChange,
 } from "@workspace/core"
 import type {
   DocumentSummary,
   DocumentView,
   ValueView,
-  VersionStatusView,
 } from "@workspace/core/api"
 
 import { param } from "@prisma/orm-postgres/relational-core/expression"
 
 import { db } from "./prisma/db.ts"
+import { oneOf } from "./rows.ts"
 
 const text = (value: string | null) => param(value, { codecId: "pg/text@1" })
 
 const nullableText = { codecId: "pg/text@1", nullable: true } as const
 const nullableInt = { codecId: "pg/int4@1", nullable: true } as const
-const iso = (value: unknown) => (value as Date).toISOString()
 
 const latest = (
-  action: unknown,
-  value: unknown,
-  carriedFrom: unknown
+  action: string | null,
+  value: string | null,
+  carriedFrom: number | null
 ): LatestReview =>
   action === null
     ? null
     : {
-        action: action as ReviewAction,
-        value: value as string | null,
-        carriedFromReviewId: carriedFrom as number | null,
+        action: oneOf(REVIEW_ACTIONS, action),
+        value,
+        carriedFromReviewId: carriedFrom,
       }
 
 export async function listDocuments(): Promise<DocumentSummary[]> {
@@ -81,21 +82,21 @@ export async function listDocuments(): Promise<DocumentSummary[]> {
       .build()
   )
   return docs.map((d) => ({
-    id: d.id as string,
-    type: d.type as DocumentType,
-    title: d.title as string,
+    id: d.id,
+    type: oneOf(DOCUMENT_TYPES, d.type),
+    title: d.title,
     version: {
-      number: d.number as number,
-      status: d.status as VersionStatusView,
+      number: d.number,
+      status: oneOf(VERSION_STATUSES, d.status),
       stalled: d.stalled === true,
-      error: d.error as string | null,
-      createdAt: iso(d.created_at),
+      error: d.error,
+      createdAt: d.created_at.toISOString(),
     },
     progress: progress(
       values
         .filter((v) => v.document_id === d.id)
         .map((v) => ({
-          value: v.value as string | null,
+          value: v.value,
           latestReview: latest(
             v.action,
             v.review_value,
@@ -176,49 +177,48 @@ export async function getDocumentView(
       .build()
   )
 
-  const type = version.type as DocumentType
+  const type = oneOf(DOCUMENT_TYPES, version.type)
   const order = EXPECTED_FIELDS[type].map((f) => f.field)
-  const text = version.text as string | null
+  const documentText = version.text
   const values: ValueView[] = rows
     .map((r) => {
       const review = latest(r.action, r.review_value, r.carried_from_review_id)
       const prevReview = latest(r.prev_action, r.prev_review_value, null)
-      const quote = r.quote as string | null
+      const { quote } = r
       return {
-        id: r.id as string,
-        field: r.field as string,
-        type: r.type as FieldType,
+        id: r.id,
+        field: r.field,
+        type: oneOf(FIELD_TYPES, r.type),
         extracted: {
-          value: r.value as string | null,
+          value: r.value,
           quote,
-          gapReason: r.gap_reason as string | null,
+          gapReason: r.gap_reason,
         },
-        effectiveValue: effectiveValue(r.value as string | null, review),
+        effectiveValue: effectiveValue(r.value, review),
         status: reviewStatus(review),
-        review: review && {
-          action: review.action,
-          value: review.value,
-          note: r.note as string | null,
-          carried: review.carriedFromReviewId !== null,
-          at: iso(r.reviewed_at),
-        },
-        change: r.change as ValueChange,
-        highlight: quote && text ? locate(quote, text) : null,
+        // The review and its timestamp come from the same row.
+        review: review &&
+          r.reviewed_at && {
+            action: review.action,
+            value: review.value,
+            note: r.note,
+            carried: review.carriedFromReviewId !== null,
+            at: r.reviewed_at.toISOString(),
+          },
+        change: oneOf(VALUE_CHANGES, r.change),
+        highlight: quote && documentText ? locate(quote, documentText) : null,
         previous:
           r.prev_number === null
             ? null
             : {
-                version: r.prev_number as number,
-                value: r.prev_value as string | null,
-                quote: r.prev_quote as string | null,
-                effectiveValue: effectiveValue(
-                  r.prev_value as string | null,
-                  prevReview
-                ),
+                version: r.prev_number,
+                value: r.prev_value,
+                quote: r.prev_quote,
+                effectiveValue: effectiveValue(r.prev_value, prevReview),
                 review: prevReview && {
                   action: prevReview.action,
                   value: prevReview.value,
-                  note: r.prev_note as string | null,
+                  note: r.prev_note,
                 },
               },
       }
@@ -226,35 +226,35 @@ export async function getDocumentView(
     .sort((a, b) => order.indexOf(a.field) - order.indexOf(b.field))
 
   const previousExtracted = versions.findLast(
-    (v) => v.number < (version.number as number) && v.status === "extracted"
+    (v) => v.number < version.number && v.status === "extracted"
   )
   return {
     id: documentId,
     type,
-    title: version.title as string,
+    title: version.title,
     version: {
-      number: version.number as number,
-      status: version.status as VersionStatusView,
+      number: version.number,
+      status: oneOf(VERSION_STATUSES, version.status),
       stalled: version.stalled === true,
-      error: version.error as string | null,
-      createdAt: iso(version.created_at),
+      error: version.error,
+      createdAt: version.created_at.toISOString(),
       isCurrent: version.id === current.id,
       textUnchangedFrom:
         previousExtracted &&
         version.text_sha256 !== null &&
         previousExtracted.text_sha256 === version.text_sha256
-          ? (previousExtracted.number as number)
+          ? previousExtracted.number
           : null,
     },
     versions: versions.map((v) => ({
-      number: v.number as number,
-      status: v.status as VersionStatusView,
+      number: v.number,
+      status: oneOf(VERSION_STATUSES, v.status),
     })),
-    text,
+    text: documentText,
     values,
     progress: progress(
       rows.map((r) => ({
-        value: r.value as string | null,
+        value: r.value,
         latestReview: latest(
           r.action,
           r.review_value,
@@ -310,12 +310,10 @@ export async function addReview(
     )
     if (current?.number !== row.number) return { result: "not_current" }
 
-    const type = row.type as FieldType
+    const type = oneOf(FIELD_TYPES, row.type)
     // Every review stores the value it asserts; an approval asserts the extracted one.
     const value =
-      input.action === "approve"
-        ? (row.value as string | null)
-        : canonicalize(type, input.value)
+      input.action === "approve" ? row.value : canonicalize(type, input.value)
     if (input.action === "correct" && value === null)
       return { result: "invalid_value", type }
     const note = input.note?.trim() ? input.note.trim() : null
@@ -326,6 +324,6 @@ export async function addReview(
         .affectedCount()
         .build()
     )
-    return { result: "created", documentId: row.document_id as string }
+    return { result: "created", documentId: row.document_id }
   })
 }

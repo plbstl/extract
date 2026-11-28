@@ -1,13 +1,14 @@
-import type { DocumentType } from "@workspace/core"
+import { VERSION_STATUSES, type DocumentType } from "@workspace/core"
+import type { VersionStatusView } from "@workspace/core/api"
 
 import { db } from "./prisma/db.ts"
-import type { VersionStatus } from "./versions.ts"
+import { oneOf } from "./rows.ts"
 
 export type VersionRef = {
   id: string
   documentId: string
   number: number
-  status: VersionStatus
+  status: VersionStatusView
   attempt: number
 }
 
@@ -19,12 +20,18 @@ const versionRow = {
   attempt: "pg/int4@1",
 } as const
 
-const toRef = (r: Record<keyof typeof versionRow, unknown>): VersionRef => ({
-  id: r.id as string,
-  documentId: r.document_id as string,
-  number: r.number as number,
-  status: r.status as VersionStatus,
-  attempt: r.attempt as number,
+const toRef = (r: {
+  id: string
+  document_id: string
+  number: number
+  status: string
+  attempt: number
+}): VersionRef => ({
+  id: r.id,
+  documentId: r.document_id,
+  number: r.number,
+  status: oneOf(VERSION_STATUSES, r.status),
+  attempt: r.attempt,
 })
 
 export type NewPdf = { pdf: Uint8Array; sha256: string }
@@ -114,7 +121,7 @@ export async function addVersion(
     const [version] = await tx.query(
       tx.raw.sql`
         INSERT INTO versions (document_id, number, status, pdf, sha256)
-        VALUES (${documentId}, ${((current?.number as number | undefined) ?? 0) + 1}, 'queued',
+        VALUES (${documentId}, ${(current?.number ?? 0) + 1}, 'queued',
                 ${input.pdf}, ${input.sha256})
         RETURNING id, document_id, number, status, attempt`
         .returnsRow(versionRow)
