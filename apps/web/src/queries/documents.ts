@@ -139,7 +139,10 @@ function applyReview(
 }
 
 // Approve and correct update the page at once and roll back if the API refuses.
-export function useReview(documentId: string) {
+export function useReview(
+  documentId: string,
+  options: { onApproved?: (valueId: string) => void } = {}
+) {
   const client = useQueryClient()
   const key = documentKeys.detail(documentId)
   return useMutation({
@@ -157,6 +160,11 @@ export function useReview(documentId: string) {
     },
     onError: (_err, _vars, context) => {
       if (context?.previous) client.setQueryData(key, context.previous)
+    },
+    // Here, not in mutate's options: an approved card moves to another section,
+    // which unmounts it, and mutate's callbacks skip an unmounted caller.
+    onSuccess: (_data, { valueId, input }) => {
+      if (input.action === "approve") options.onApproved?.(valueId)
     },
     onSettled: async () => {
       await Promise.all([

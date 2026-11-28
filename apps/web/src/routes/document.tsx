@@ -90,14 +90,16 @@ function ValueCard({
   documentId,
   onSelect,
   selected,
+  onApproved,
 }: {
   value: ValueView
   readOnly: boolean
   documentId: string
   onSelect: () => void
   selected: boolean
+  onApproved?: ((valueId: string) => void) | undefined
 }) {
-  const review = useReview(documentId)
+  const review = useReview(documentId, { onApproved })
   const [correcting, setCorrecting] = useState(false)
   const [draft, setDraft] = useState(value.effectiveValue ?? "")
   const [note, setNote] = useState("")
@@ -117,6 +119,7 @@ function ValueCard({
       )}
       onMouseEnter={onSelect}
       onFocus={onSelect}
+      data-value-id={value.id}
     >
       <CardContent className="grid gap-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -178,6 +181,7 @@ function ValueCard({
         {!readOnly && !correcting && (
           <div className="flex gap-2">
             <Button
+              data-primary
               size="xs"
               variant={value.status === "pending" ? "default" : "outline"}
               disabled={approved || review.isPending}
@@ -331,10 +335,25 @@ function Section({
           documentId={rest.documentId}
           selected={rest.selected === v.id}
           onSelect={() => rest.onSelect(v.id)}
+          onApproved={rest.onApproved}
         />
       ))}
     </section>
   )
+}
+
+// Cards select on hover and on focus. An approved card leaves its list, so the
+// next one slides under a still cursor and gets no mouseenter: focus it instead.
+// `list` is the list as it was when the reviewer clicked.
+const focusNext = (list: ValueView[]) => (valueId: string) => {
+  const at = list.findIndex((v) => v.id === valueId)
+  const next = [...list.slice(at + 1), ...list.slice(0, at)][0]
+  if (!next) return
+  document
+    .querySelector<HTMLElement>(
+      `[data-value-id="${CSS.escape(next.id)}"] [data-primary]`
+    )
+    ?.focus()
 }
 
 function DocumentBody({ view }: { view: DocumentView }) {
@@ -431,6 +450,7 @@ function DocumentBody({ view }: { view: DocumentView }) {
             documentId={view.id}
             selected={selected}
             onSelect={setSelected}
+            onApproved={focusNext(needs)}
           />
           <Section
             title="Carried over"
@@ -439,6 +459,7 @@ function DocumentBody({ view }: { view: DocumentView }) {
             documentId={view.id}
             selected={selected}
             onSelect={setSelected}
+            onApproved={focusNext(carried)}
           />
           <Section
             title="Reviewed"
