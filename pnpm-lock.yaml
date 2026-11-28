@@ -215,9 +215,6 @@ importers:
 
   apps/api:
     dependencies:
-      '@anthropic-ai/sdk':
-        specifier: 1.14.0
-        version: 1.14.0(zod@4.6.7)
       '@workspace/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -233,9 +230,6 @@ importers:
       redis:
         specifier: 6.4.0
         version: 6.4.0(@opentelemetry/api@1.10.0)
-      unpdf:
-        specifier: 2.2.3
-        version: 2.2.3
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -298,6 +292,40 @@ importers:
       vite:
         specifier: 8.4.0
         version: 8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
+
+  apps/worker:
+    dependencies:
+      '@anthropic-ai/sdk':
+        specifier: 1.14.0
+        version: 1.14.0(zod@4.6.7)
+      '@workspace/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@workspace/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      bullmq:
+        specifier: 6.7.10
+        version: 6.7.10(pg@8.23.1)(redis@6.4.0(@opentelemetry/api@1.10.0))
+      redis:
+        specifier: 6.4.0
+        version: 6.4.0(@opentelemetry/api@1.10.0)
+      unpdf:
+        specifier: 2.2.3
+        version: 2.2.3
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
+      '@workspace/config':
+        specifier: workspace:*
+        version: link:../../packages/config
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
 
   packages/config: {}
 
