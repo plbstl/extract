@@ -12,7 +12,6 @@ PDF -> LLM field extraction with human review. Turborepo + pnpm workspaces. The 
 - Copy `.env.example` to `.env` (only when no `.env`), then `pnpm infra` starts postgres + redis and `pnpm dev` runs the apps.
 - Before finishing any task: `pnpm lint && pnpm typecheck && pnpm test`. One package: `pnpm --filter <name> test`.
 - Integration tests (`*.int.test.ts`): `pnpm infra`, then `pnpm turbo run test:integration --concurrency=1`. They run serially against `app_test` and Redis db 1 and refuse anything else.
-- Never format `packages/db/migrations/`: migration packages are content-hashed.
 - Add dependencies with `pnpm add -E` (exact versions). Versions shared by several packages go in the catalog in `pnpm-workspace.yaml`.
 
 ## Invariants (do not violate)
