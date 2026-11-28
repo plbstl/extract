@@ -11,6 +11,8 @@ docker compose up
 
 Open <http://localhost:8080>. `docker compose up` applies the migrations, seeds version 1 of the three fixture documents, and the worker extracts them within seconds.
 
+After pulling code changes, use `docker compose up --build`. `docker compose down -v` deletes the database but keeps the images, so a plain `up` runs the old code.
+
 What to click first:
 
 1. **Invoice — Meridian Office Supplies.** Each value sits beside its quote, highlighted in the document text on the right. Approve them all.
