@@ -41,6 +41,8 @@ jobs:
           require-lockfile: true
       # The Dockerfile repeats the devEngines versions; fail fast if they drift.
       - run: pnpm check:pins
+      # The whole repository: turbo's format tasks write, and cover only the packages.
+      - run: pnpm exec oxfmt --check
       - run: pnpm turbo run lint typecheck test build
       # The suites share app_test and Redis db 1, so they run one package at a time.
       - run: pnpm turbo run test:integration --concurrency=1
