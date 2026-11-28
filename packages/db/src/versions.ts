@@ -215,29 +215,44 @@ export async function commitExtraction(
       values,
       previous
     )
-    for (const [i, value] of values.entries()) {
+    const rows = values.map((value, i) => {
       const decision = decisions[i]!
-      const [inserted] = await tx.query(
-        tx.raw.sql`
+      return {
+        field: value.field,
+        type: value.type,
+        value: value.value,
+        quote: value.quote,
+        gap_reason: value.gapReason,
+        previous_value_id: decision.previousValueId,
+        change: decision.change,
+        carry_review_id: decision.carry?.id ?? null,
+        carry_action: decision.carry?.action ?? null,
+        carry_value: decision.carry?.value ?? null,
+        carry_note: decision.carry?.note ?? null,
+      }
+    })
+    // One statement: the values and the reviews they carry over land together.
+    await tx.execute(
+      tx.raw.sql`
+        WITH input AS (
+          SELECT * FROM jsonb_to_recordset(${json(rows)}) AS x(
+            field text, type text, value text, quote text, gap_reason text,
+            previous_value_id text, change text, carry_review_id int,
+            carry_action text, carry_value text, carry_note text)
+        ), inserted AS (
           INSERT INTO extracted_values
             (version_id, field, type, value, quote, gap_reason, previous_value_id, change)
-          VALUES (${versionId}, ${value.field}, ${value.type}, ${text(value.value)}, ${text(value.quote)},
-                  ${text(value.gapReason)}, ${text(decision.previousValueId)}, ${decision.change})
-          RETURNING id`
-          .returnsRow({ id: "pg/text@1" })
-          .build()
-      )
-      if (decision.carry && inserted) {
-        await tx.execute(
-          tx.raw.sql`
-            INSERT INTO reviews (value_id, action, value, note, carried_from_review_id)
-            VALUES (${inserted.id}, ${decision.carry.action}, ${text(decision.carry.value)},
-                    ${text(decision.carry.note)}, ${decision.carry.id})`
-            .affectedCount()
-            .build()
+          SELECT ${versionId}, field, type, value, quote, gap_reason, previous_value_id, change
+          FROM input
+          RETURNING id, field
         )
-      }
-    }
+        INSERT INTO reviews (value_id, action, value, note, carried_from_review_id)
+        SELECT inserted.id, input.carry_action, input.carry_value, input.carry_note, input.carry_review_id
+        FROM inserted JOIN input ON input.field = inserted.field
+        WHERE input.carry_review_id IS NOT NULL`
+        .affectedCount()
+        .build()
+    )
     await tx.execute(
       tx.raw.sql`
         UPDATE versions SET status = 'extracted', lease_until = NULL, error = NULL
@@ -336,15 +351,24 @@ export type Sweep = {
 // so a PDF that crashes the worker can't loop. Then every queued version is
 // returned for (re-)enqueueing; BullMQ drops adds whose jobId it still holds.
 export async function sweep(): Promise<Sweep> {
+  // One statement, so the version and its attempt record can't disagree.
   const expired = await db.query(
     db.raw.sql`
-      UPDATE versions
-      SET lost_leases = lost_leases + 1, lease_until = NULL,
-          status = CASE WHEN lost_leases + 1 >= ${MAX_LOST_LEASES} THEN 'failed' ELSE 'queued' END,
-          error = CASE WHEN lost_leases + 1 >= ${MAX_LOST_LEASES}
-                       THEN ${`worker lost this version ${MAX_LOST_LEASES} times`} ELSE error END
-      WHERE status = 'extracting' AND lease_until < now()
-      RETURNING id, attempt, status`
+      WITH expired AS (
+        UPDATE versions
+        SET lost_leases = lost_leases + 1, lease_until = NULL,
+            status = CASE WHEN lost_leases + 1 >= ${MAX_LOST_LEASES} THEN 'failed' ELSE 'queued' END,
+            error = CASE WHEN lost_leases + 1 >= ${MAX_LOST_LEASES}
+                         THEN ${`worker lost this version ${MAX_LOST_LEASES} times`} ELSE error END
+        WHERE status = 'extracting' AND lease_until < now()
+        RETURNING id, attempt, status
+      ), abandoned AS (
+        UPDATE extraction_attempts a
+        SET outcome = 'abandoned', error = 'lease expired', finished_at = now()
+        FROM expired e
+        WHERE a.version_id = e.id AND a.attempt = e.attempt AND a.outcome = 'running'
+      )
+      SELECT id, attempt, status FROM expired`
       .returnsRow({
         id: "pg/text@1",
         attempt: "pg/int4@1",
@@ -352,16 +376,6 @@ export async function sweep(): Promise<Sweep> {
       })
       .build()
   )
-  for (const row of expired) {
-    await finishAttempt(
-      db,
-      row.id as string,
-      row.attempt as number,
-      "abandoned",
-      "lease expired",
-      undefined
-    )
-  }
   const queued = await db.query(
     db.raw
       .sql`SELECT id, attempt FROM versions WHERE status = 'queued' ORDER BY created_at`
