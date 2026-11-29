@@ -222,7 +222,7 @@ The paths match the brief, at the API root. The web app calls `/api/*`, and the 
 | `POST /documents/:id/retry`           | `failed` to `queued`. A no-op `202` while `queued` or `extracting`; `409` once `extracted`.                                                                                                                                                                                                                                  |
 | `GET /health`                         | Runs a real query against Postgres and a ping against Redis, each bounded at 1 s.                                                                                                                                                                                                                                            |
 
-Uploads and reviews serialize on the document row. An upload locks it `FOR NO KEY UPDATE` to number the new version and supersede the old one. A review takes `FOR SHARE` before checking that its value belongs to the current version. So no review can land on v1 after v2 exists, and the carry-over computed at v2's commit sees every v1 review.
+Uploads, reviews and retries serialize on the document row. An upload locks it `FOR NO KEY UPDATE` to number the new version and supersede the old one. A review takes `FOR SHARE` before checking that its value belongs to the current version, and a retry takes `FOR SHARE` before reading which version is current. So no review can land on v1 after v2 exists, the carry-over computed at v2's commit sees every v1 review, and a retry can't requeue a failed v1 that v2 has replaced.
 
 Express 5 parses only JSON and urlencoded bodies, so the stack needs `multer@2` (memory storage, one file per request).
 

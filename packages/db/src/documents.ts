@@ -136,10 +136,18 @@ export type RetryResult =
   | { result: "noop"; version: VersionRef }
   | { result: "conflict"; version: VersionRef }
 
+// Serializes with uploads on the document row, like a review. The version row
+// lock alone doesn't: an upload leaves a failed version untouched, so a retry
+// that read v1 as current could requeue it after v2 committed.
 export async function retryCurrent(
   documentId: string
 ): Promise<RetryResult | null> {
   return db.transaction(async (tx) => {
+    await tx.query(
+      tx.raw.sql`SELECT id FROM documents WHERE id = ${documentId} FOR SHARE`
+        .returnsRow({ id: "pg/text@1" })
+        .build()
+    )
     const [current] = await tx.query(
       tx.raw.sql`
         SELECT v.id, v.document_id, v.number, v.status, v.attempt FROM versions v

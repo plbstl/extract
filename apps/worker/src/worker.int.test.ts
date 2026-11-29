@@ -19,6 +19,7 @@ import {
   commitExtraction,
   createDocument,
   db,
+  failAttempt,
   releaseLease,
   retryCurrent,
   sweep,
@@ -292,6 +293,36 @@ describe("fencing and leases", () => {
     ])
     // Fenced: a second release, or one from a worker that lost the lease, is a no-op.
     expect(await releaseLease(v.id, claimed!.attempt)).toBe(false)
+  })
+
+  it("retries only the current version when an upload lands mid-retry", async () => {
+    const v1 = await newInvoice()
+    const claimed = await claim(v1.id, "fake")
+    await failAttempt(v1.id, claimed!.attempt, "boom")
+    let retry: ReturnType<typeof retryCurrent> | undefined
+    // An upload holding the document row, as addVersion does, while v2 goes in.
+    await db.transaction(async (tx) => {
+      await tx.query(
+        tx.raw
+          .sql`SELECT id FROM documents WHERE id = ${v1.documentId} FOR NO KEY UPDATE`
+          .returnsRow({ id: "pg/text@1" })
+          .build()
+      )
+      retry = retryCurrent(v1.documentId)
+      await sleep(200)
+      await tx.execute(
+        tx.raw.sql`
+          INSERT INTO versions (document_id, number, status, pdf, sha256)
+          VALUES (${v1.documentId}, 2, 'queued', ${new Uint8Array([1])}, 'v2')`
+          .affectedCount()
+          .build()
+      )
+    })
+    expect(await retry).toMatchObject({
+      result: "noop",
+      version: { number: 2 },
+    })
+    expect((await versionState(v1.id)).status).toBe("failed")
   })
 
   it("requeues a version whose worker vanished and fails it on the third lost lease", async () => {
