@@ -10,7 +10,7 @@ Each rule's reasons and edge cases live in [docs/architecture.md](../../../docs/
 ## Version states
 
 - The `versions` row is the job and Postgres decides. Redis delivers `{ versionId }` under the jobId from `extractionJobId` (`${versionId}.${attempt + 1}`), with `attempts: 1`, `removeOnComplete` and `removeOnFail`.
-- Every worker write after the claim carries the fence `id = $v AND attempt = $a AND status = 'extracting'`. Zero rows means the work is discarded. The commit (values, carried reviews, status, attempt record) is one transaction.
+- Every worker write to `versions` after the claim carries the fence `id = $v AND attempt = $a AND status = 'extracting'`. Zero rows means the work is discarded. Attempt records are keyed by `(version_id, attempt)`, and only a `running` one is closed. The commit (values, carried reviews, status, attempt record) is one transaction.
 - Transitions follow the §2 table. `extracted` and `superseded` are terminal; retry moves `failed` to `queued` on the current version only.
 - Lease time is Postgres `now()`. The sweeper requeues expired leases and fails a version on its third lost lease.
 - On SIGTERM the worker releases its leases in one fenced statement that also closes the attempt record, retried while Postgres restarts alongside it.

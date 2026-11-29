@@ -19,7 +19,9 @@ const jsonParam = (value: unknown) =>
   param(value ?? null, { codecId: "pg/jsonb@1" })
 
 // The version state machine (docs/architecture.md §2). Every write a worker makes
-// after its claim carries the fence `id = $v AND attempt = $a AND status = 'extracting'`.
+// to `versions` after its claim carries the fence `id = $v AND attempt = $a AND
+// status = 'extracting'`. Attempt records are keyed by (version, attempt) and
+// only a running one is closed, so a fenced-out worker can't rewrite them either.
 
 export const LEASE_SECONDS = 30
 export const MAX_LOST_LEASES = 3
@@ -249,7 +251,7 @@ export async function commitExtraction(
     await tx.execute(
       tx.raw.sql`
         UPDATE versions SET status = 'extracted', lease_until = NULL, error = NULL
-        WHERE id = ${versionId}`
+        WHERE id = ${versionId} AND attempt = ${attempt} AND status = 'extracting'`
         .affectedCount()
         .build()
     )
