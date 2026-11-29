@@ -41,7 +41,6 @@ const uploadBody = z.object({
   type: z.enum(DOCUMENT_TYPES),
   title: z.string().trim().max(200).optional(),
 })
-const versionBody = z.object({}).loose()
 const reviewBody = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("approve"),
@@ -173,7 +172,6 @@ export function createApp(deps: {
     upload.single("file"),
     async (req, res) => {
       const { id } = documentParams.parse(req.params)
-      versionBody.parse(req.body ?? {})
       const file = pdfOf(req)
       const result = await addVersion(id, {
         pdf: file.buffer,
