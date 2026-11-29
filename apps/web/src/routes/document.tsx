@@ -356,7 +356,15 @@ const focusNext = (list: ValueView[]) => (valueId: string) => {
     ?.focus()
 }
 
-function DocumentBody({ view }: { view: DocumentView }) {
+function DocumentBody({
+  view,
+  refreshing,
+  refreshError,
+}: {
+  view: DocumentView
+  refreshing: boolean
+  refreshError: Error | null
+}) {
   const retry = useRetry(view.id)
   const [selected, setSelected] = useState<string | null>(null)
   const readOnly = !view.version.isCurrent
@@ -374,7 +382,12 @@ function DocumentBody({ view }: { view: DocumentView }) {
         ← All documents
       </Link>
       <header className="grid gap-1">
-        <h1 className="text-lg font-semibold">{view.title}</h1>
+        <div className="flex items-baseline justify-between gap-2">
+          <h1 className="text-lg font-semibold">{view.title}</h1>
+          {refreshing && (
+            <span className="text-xs text-muted-foreground">Refreshing…</span>
+          )}
+        </div>
         <p className="text-sm">
           {DOCUMENT_TYPE_LABELS[view.type]} · v{version.number} ·{" "}
           {version.stalled ? "Stalled" : VERSION_STATUS_LABELS[version.status]}
@@ -389,6 +402,12 @@ function DocumentBody({ view }: { view: DocumentView }) {
             </>
           )}
         </p>
+        {refreshError && (
+          <p className="text-xs text-destructive">
+            Showing the last loaded version. Refresh failed:{" "}
+            {refreshError.message}
+          </p>
+        )}
         {version.textUnchangedFrom !== null && (
           <p className="text-xs text-muted-foreground">
             Text unchanged from v{version.textUnchangedFrom}.
@@ -443,6 +462,11 @@ function DocumentBody({ view }: { view: DocumentView }) {
 
       <div className="grid gap-6 lg:grid-cols-[1fr_1fr]">
         <div className="grid content-start gap-6">
+          {version.status === "extracted" && view.values.length === 0 && (
+            <p className="text-sm text-muted-foreground">
+              This version has no fields to review.
+            </p>
+          )}
           <Section
             title="Needs review"
             values={needs}
@@ -511,6 +535,7 @@ function DocumentState({
     data?: DocumentView | undefined
     error: Error | null
     isLoading: boolean
+    isFetching: boolean
   }
 }) {
   if (query.isLoading) {
@@ -537,7 +562,13 @@ function DocumentState({
       </div>
     )
   }
-  return <DocumentBody view={query.data} />
+  return (
+    <DocumentBody
+      view={query.data}
+      refreshing={query.isFetching}
+      refreshError={query.error}
+    />
+  )
 }
 
 export function DocumentPage() {
@@ -553,6 +584,10 @@ export function VersionPage() {
   const { id = "", number = "" } = useParams()
   // A path that names no version is not found, never a fetch of /versions/NaN.
   if (!/^[1-9]\d*$/.test(number))
-    return <DocumentState query={{ error: null, isLoading: false }} />
+    return (
+      <DocumentState
+        query={{ error: null, isLoading: false, isFetching: false }}
+      />
+    )
   return <VersionState id={id} number={Number(number)} />
 }

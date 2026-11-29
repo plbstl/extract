@@ -158,6 +158,12 @@ export function DocumentsPage() {
           <span className="text-xs text-muted-foreground">Refreshing…</span>
         )}
       </header>
+      {documents.error && documents.data && (
+        <p className="text-xs text-destructive">
+          Showing the last loaded list. Refresh failed:{" "}
+          {documents.error.message}
+        </p>
+      )}
       <UploadForm />
       <Card className="py-0">
         {documents.isLoading ? (
