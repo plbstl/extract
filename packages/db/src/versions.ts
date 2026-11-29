@@ -163,6 +163,10 @@ export async function commitExtraction(
         .build()
     )
     if (!version) return false
+    // saveText runs before any model call; carry-over against "" would mark
+    // every value changed and drop every review.
+    if (version.text === null)
+      throw new Error(`version ${versionId} has no text to commit against`)
 
     const previousRows = await tx.query(
       tx.raw.sql`
@@ -210,7 +214,7 @@ export async function commitExtraction(
                   },
           }))
 
-    const decisions = decideCarryOver(version.text ?? "", values, previous)
+    const decisions = decideCarryOver(version.text, values, previous)
     const rows = values.map((value, i) => {
       const decision = decisions[i]!
       return {
