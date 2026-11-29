@@ -16,6 +16,7 @@ import {
 import type {
   DocumentSummary,
   DocumentView,
+  ProgressResponse,
   ReviewInput,
   ValueView,
 } from "@workspace/core/api"
@@ -42,6 +43,21 @@ const latest = (
         value,
         carriedFromReviewId: carriedFrom,
       }
+
+type ReviewedRow = {
+  value: string | null
+  action: string | null
+  review_value: string | null
+  carried_from_review_id: number | null
+}
+
+const progressOf = (rows: ReviewedRow[]) =>
+  progress(
+    rows.map((r) => ({
+      value: r.value,
+      latestReview: latest(r.action, r.review_value, r.carried_from_review_id),
+    }))
+  )
 
 type Reader = Pick<typeof db, "query" | "execute" | "raw">
 
@@ -109,19 +125,49 @@ export const listDocuments = (): Promise<DocumentSummary[]> =>
         error: d.error,
         createdAt: d.created_at.toISOString(),
       },
-      progress: progress(
-        values
-          .filter((v) => v.document_id === d.id)
-          .map((v) => ({
-            value: v.value,
-            latestReview: latest(
-              v.action,
-              v.review_value,
-              v.carried_from_review_id
-            ),
-          }))
-      ),
+      progress: progressOf(values.filter((v) => v.document_id === d.id)),
     }))
+  })
+
+// The counts alone: no text, quotes or highlights.
+export const getProgress = (
+  documentId: string
+): Promise<ProgressResponse | null> =>
+  snapshot(async (tx) => {
+    const [current] = await tx.query(
+      tx.raw.sql`
+        SELECT id, number, status FROM versions
+        WHERE document_id = ${documentId} ORDER BY number DESC LIMIT 1`
+        .returnsRow({
+          id: "pg/text@1",
+          number: "pg/int4@1",
+          status: "pg/text@1",
+        })
+        .build()
+    )
+    if (!current) return null
+    const values = await tx.query(
+      tx.raw.sql`
+        SELECT ev.value, r.action, r.value AS review_value, r.carried_from_review_id
+        FROM extracted_values ev
+        LEFT JOIN LATERAL (
+          SELECT action, value, carried_from_review_id FROM reviews
+          WHERE value_id = ev.id ORDER BY id DESC LIMIT 1
+        ) r ON true
+        WHERE ev.version_id = ${current.id}`
+        .returnsRow({
+          value: nullableText,
+          action: nullableText,
+          review_value: nullableText,
+          carried_from_review_id: nullableInt,
+        })
+        .build()
+    )
+    return {
+      version: current.number,
+      status: oneOf(VERSION_STATUSES, current.status),
+      ...progressOf(values),
+    }
   })
 
 // `number` null means the current version.

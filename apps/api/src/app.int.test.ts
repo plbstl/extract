@@ -338,3 +338,26 @@ describe("listing", () => {
     })
   })
 })
+
+describe("progress", () => {
+  it("counts a queued version as empty and answers 404 for an unknown document", async () => {
+    const res = await upload("/documents", fixture("invoice-001"))
+    const progress = await request(app).get(
+      `/documents/${res.body.documentId}/progress`
+    )
+    expect(progress.status).toBe(200)
+    expect(progress.body).toEqual({
+      version: 1,
+      status: "queued",
+      pending: 0,
+      approved: 0,
+      corrected: 0,
+      carriedOver: 0,
+      gaps: 0,
+      total: 0,
+    })
+    expect(
+      (await request(app).get("/documents/no-such-doc/progress")).status
+    ).toBe(404)
+  })
+})

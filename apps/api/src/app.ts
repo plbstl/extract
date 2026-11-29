@@ -5,7 +5,6 @@ import { z } from "zod"
 
 import { DOCUMENT_TYPES, errorMessage } from "@workspace/core"
 import type {
-  ProgressResponse,
   RetryResponse,
   ReviewResponse,
   UploadResult,
@@ -15,6 +14,7 @@ import {
   addVersion,
   createDocument,
   getDocumentView,
+  getProgress,
   isDatabaseUnavailable,
   listDocuments,
   retryCurrent,
@@ -201,13 +201,9 @@ export function createApp(deps: {
 
   app.get("/documents/:id/progress", async (req, res) => {
     const { id } = idParams.parse(req.params)
-    const view = await getDocumentView(id)
-    if (!view) throw new HttpError(404, "not_found", "No such document.")
-    res.json({
-      version: view.version.number,
-      status: view.version.status,
-      ...view.progress,
-    } satisfies ProgressResponse)
+    const progress = await getProgress(id)
+    if (!progress) throw new HttpError(404, "not_found", "No such document.")
+    res.json(progress)
   })
 
   app.post("/documents/:id/retry", async (req, res) => {
