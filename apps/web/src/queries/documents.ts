@@ -23,7 +23,6 @@ const POLL_MS = 2000
 const documentKeys = {
   all: ["documents"] as const,
   detail: (id: string) => ["documents", id] as const,
-  progress: (id: string) => ["documents", id, "progress"] as const,
   version: (id: string, number: number) =>
     ["documents", id, "versions", number] as const,
 }
@@ -166,12 +165,10 @@ export function useReview(
     onSuccess: (_data, { valueId, input }) => {
       if (input.action === "approve") options.onApproved?.(valueId)
     },
+    // The detail key prefixes the document's version keys, so they refetch too.
     onSettled: async () => {
       await Promise.all([
         client.invalidateQueries({ queryKey: key }),
-        client.invalidateQueries({
-          queryKey: documentKeys.progress(documentId),
-        }),
         client.invalidateQueries({ queryKey: documentKeys.all, exact: true }),
       ])
     },
