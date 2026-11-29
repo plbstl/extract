@@ -16,6 +16,7 @@ import {
 import type {
   DocumentSummary,
   DocumentView,
+  ReviewInput,
   ValueView,
 } from "@workspace/core/api"
 
@@ -286,10 +287,6 @@ export const getDocumentView = (
       ),
     }
   })
-
-export type ReviewInput =
-  | { action: "approve"; note?: string | undefined }
-  | { action: "correct"; value: string; note?: string | undefined }
 
 export type ReviewResult =
   | { result: "created"; documentId: string }

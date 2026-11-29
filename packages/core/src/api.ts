@@ -81,3 +81,8 @@ export type UploadResult = {
   documentId: string
   version: { id: string; number: number; status: VersionStatusView }
 }
+
+// The body of POST /values/:id/review. An approval asserts the extracted value.
+export type ReviewInput =
+  | { action: "approve"; note?: string | undefined }
+  | { action: "correct"; value: string; note?: string | undefined }

@@ -6,6 +6,7 @@ import {
 import type {
   DocumentSummary,
   DocumentView,
+  ReviewInput,
   ReviewStatus,
   UploadResult,
   ValueView,
@@ -93,10 +94,6 @@ export function useRetry(id: string) {
     onSettled: () => client.invalidateQueries({ queryKey: documentKeys.all }),
   })
 }
-
-export type ReviewInput =
-  | { action: "approve" }
-  | { action: "correct"; value: string; note?: string }
 
 const bucket: Record<
   ReviewStatus,
