@@ -9,11 +9,26 @@ const modelField = z.object({
   reason: z.string().nullable(),
 })
 
+// Asked for only when the uploader left the title blank. Not a field: it needs
+// no quote, and a bad one leaves the filename in place rather than a gap.
+export const TITLE_KEY = "document_title"
+export const MAX_TITLE_CHARS = 200
+
 // One required key per expected field, so a field can't silently go missing.
-export const outputSchema = (type: DocumentType) =>
-  z.object(
-    Object.fromEntries(EXPECTED_FIELDS[type].map((f) => [f.field, modelField]))
-  )
+export const outputSchema = (type: DocumentType, withTitle = false) =>
+  z.object({
+    ...Object.fromEntries(
+      EXPECTED_FIELDS[type].map((f) => [f.field, modelField])
+    ),
+    ...(withTitle ? { [TITLE_KEY]: z.string() } : {}),
+  })
+
+// Whitespace collapsed and capped; null when nothing usable is left.
+export function cleanTitle(raw: unknown): string | null {
+  if (typeof raw !== "string") return null
+  const title = raw.replaceAll(/\s+/g, " ").trim().slice(0, MAX_TITLE_CHARS)
+  return title === "" ? null : title.trim()
+}
 
 const FORMATS: Record<FieldType, string> = {
   string: "the text exactly as the document writes it",
@@ -41,12 +56,19 @@ const SYSTEM = [
 // no auth in front of it. A longer document fails before the call, with a reason.
 export const MAX_TEXT_CHARS = 200_000
 
-export function buildPrompt(type: DocumentType, text: string) {
+const TITLE_PROMPT = `Also return ${TITLE_KEY}: a short title a reviewer would recognise the document by in a list, naming what it is and who or what it concerns, such as "Invoice — Meridian Office Supplies". Plain text, under 80 characters.`
+
+export function buildPrompt(
+  type: DocumentType,
+  text: string,
+  withTitle = false
+) {
   const fields = EXPECTED_FIELDS[type]
     .map((f) => `- ${f.field}: ${FORMATS[f.type]}`)
     .join("\n")
+  const title = withTitle ? `\n\n${TITLE_PROMPT}` : ""
   return {
     system: SYSTEM,
-    user: `Document type: ${type}\n\nFields:\n${fields}\n\n<document>\n${text}\n</document>`,
+    user: `Document type: ${type}\n\nFields:\n${fields}${title}\n\n<document>\n${text}\n</document>`,
   }
 }

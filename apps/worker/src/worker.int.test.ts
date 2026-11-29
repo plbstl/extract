@@ -67,15 +67,20 @@ const INVOICE_V2: Record<string, ModelField> = {
 
 const fake =
   (overrides: Record<string, ModelField> = {}): Extractor =>
-  async (_type, text) => ({
-    prompt: { fake: true },
-    response: { fake: true },
-    fields: {
-      ...(text.includes("INVOICE (REVISED)") ? INVOICE_V2 : INVOICE_V1),
-      ...overrides,
-    },
-    ok: true,
-  })
+  async (_type, text, _signal, withTitle) => {
+    const revised = text.includes("INVOICE (REVISED)")
+    return {
+      prompt: { fake: true },
+      response: { fake: true },
+      fields: { ...(revised ? INVOICE_V2 : INVOICE_V1), ...overrides },
+      title: withTitle
+        ? revised
+          ? "Revised invoice"
+          : "Meridian invoice"
+        : null,
+      ok: true,
+    }
+  }
 const deps = (extract: Extractor = fake()) => ({
   model: "fake",
   extract,
@@ -94,6 +99,14 @@ const versionState = (id: string) =>
           lost_leases: "pg/int4@1",
           error: { codecId: "pg/text@1", nullable: true },
         })
+        .build()
+    )
+  )
+const titleOf = (id: string) =>
+  one(
+    db.query(
+      db.raw.sql`SELECT title, untitled FROM documents WHERE id = ${id}`
+        .returnsRow({ title: "pg/text@1", untitled: "pg/bool@1" })
         .build()
     )
   )
@@ -131,10 +144,11 @@ const expireLease = (id: string) =>
       .affectedCount()
       .build()
   )
-const newInvoice = () =>
+const newInvoice = (untitled = false) =>
   createDocument({
     type: "invoice",
     title: "Invoice",
+    untitled,
     pdf: pdf("invoice-001"),
     sha256: sha256(pdf("invoice-001")),
   })
@@ -294,6 +308,29 @@ describe("processVersion", () => {
     })
     expect(outcome).toBe("discarded")
     expect(called).toBe(false)
+  })
+
+  it("titles an untitled document from its first extraction only", async () => {
+    const titled = await newInvoice()
+    await processVersion(titled.id, deps())
+    expect(await titleOf(titled.documentId)).toEqual({
+      title: "Invoice",
+      untitled: false,
+    })
+
+    const v1 = await newInvoice(true)
+    expect(await processVersion(v1.id, deps())).toBe("extracted")
+    expect(await titleOf(v1.documentId)).toEqual({
+      title: "Meridian invoice",
+      untitled: false,
+    })
+    const v2pdf = pdf("invoice-001.v2")
+    const added = await addVersion(v1.documentId, {
+      pdf: v2pdf,
+      sha256: sha256(v2pdf),
+    })
+    await processVersion(added!.version.id, deps())
+    expect((await titleOf(v1.documentId)).title).toBe("Meridian invoice")
   })
 
   it("stores a fabricated quote as a gap, never the value", async () => {

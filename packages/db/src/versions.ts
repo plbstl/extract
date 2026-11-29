@@ -32,6 +32,8 @@ export type Claim = {
   number: number
   pdf: Uint8Array
   text: string | null
+  // The document still shows its filename and wants a model-written title.
+  untitled: boolean
 }
 
 export async function claim(
@@ -52,12 +54,13 @@ export async function claim(
     if (!claimed) return null
     const [row] = await tx.query(
       tx.raw.sql`
-        SELECT v.document_id, d.type, v.number, v.pdf, v.text
+        SELECT v.document_id, d.type, d.untitled, v.number, v.pdf, v.text
         FROM versions v JOIN documents d ON d.id = v.document_id
         WHERE v.id = ${versionId}`
         .returnsRow({
           document_id: "pg/text@1",
           type: "pg/text@1",
+          untitled: "pg/bool@1",
           number: "pg/int4@1",
           pdf: "pg/bytea@1",
           text: nullableText,
@@ -81,6 +84,7 @@ export async function claim(
       number: row.number,
       pdf: row.pdf,
       text: row.text,
+      untitled: row.untitled,
     }
   })
 }
@@ -145,7 +149,8 @@ export async function commitExtraction(
   versionId: string,
   attempt: number,
   values: ExtractedValueInput[],
-  response: unknown
+  response: unknown,
+  title: string | null = null
 ): Promise<boolean> {
   const committed = await db.transaction(async (tx) => {
     const [version] = await tx.query(
@@ -254,6 +259,16 @@ export async function commitExtraction(
         .affectedCount()
         .build()
     )
+    // Once: a later version, or a user who renamed it meanwhile, keeps the title.
+    if (title !== null) {
+      await tx.execute(
+        tx.raw.sql`
+          UPDATE documents SET title = ${title}, untitled = false
+          WHERE id = ${version.document_id} AND untitled`
+          .affectedCount()
+          .build()
+      )
+    }
     await finishAttempt(tx, versionId, attempt, "succeeded", null, response)
     return true
   })

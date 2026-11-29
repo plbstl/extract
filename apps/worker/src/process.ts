@@ -113,7 +113,12 @@ export async function processVersion(
         return "discarded"
     }
 
-    const call = await deps.extract(claimed.documentType, text, signal)
+    const call = await deps.extract(
+      claimed.documentType,
+      text,
+      signal,
+      claimed.untitled
+    )
     await recordPrompt(versionId, attempt, call.prompt)
     if (!call.ok) {
       // A deadline, a lost lease or SIGTERM: the catch below decides.
@@ -142,7 +147,13 @@ export async function processVersion(
             gapReason: gapReason(result),
           }
     })
-    return (await commitExtraction(versionId, attempt, values, call.response))
+    return (await commitExtraction(
+      versionId,
+      attempt,
+      values,
+      call.response,
+      call.title
+    ))
       ? "extracted"
       : "discarded"
   } catch (err) {

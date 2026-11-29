@@ -333,10 +333,23 @@ describe("listing", () => {
     expect(res.body).toHaveLength(1)
     expect(res.body[0]).toMatchObject({
       type: "invoice",
+      title: "invoice-001",
       version: { number: 1, status: "extracted", stalled: false },
       progress: { pending: 2, gaps: 1, total: 2 },
     })
     expect(Date.parse(res.body[0].version.extractedAt)).not.toBeNaN()
+  })
+
+  it("keeps an uploaded title and has no extraction time before extraction", async () => {
+    await upload("/documents", fixture("invoice-001")).field(
+      "title",
+      "  Meridian invoice  "
+    )
+    const res = await request(app).get("/documents")
+    expect(res.body[0]).toMatchObject({
+      title: "Meridian invoice",
+      version: { status: "queued", extractedAt: null },
+    })
   })
 })
 

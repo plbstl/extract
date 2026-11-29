@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest"
 
-import { buildPrompt, outputSchema } from "./extraction.ts"
+import {
+  buildPrompt,
+  cleanTitle,
+  MAX_TITLE_CHARS,
+  outputSchema,
+  TITLE_KEY,
+} from "./extraction.ts"
 import { EXPECTED_FIELDS } from "./fields.ts"
 
 describe("extraction prompt and schema", () => {
@@ -12,6 +18,21 @@ describe("extraction prompt and schema", () => {
       fields.slice(1).map((f) => [f, { value: null, quote: null, reason: "x" }])
     )
     expect(schema.safeParse(missingOne).success).toBe(false)
+  })
+
+  it("asks for a title only when told to", () => {
+    expect(Object.keys(outputSchema("invoice").shape)).not.toContain(TITLE_KEY)
+    const schema = outputSchema("invoice", true)
+    expect(Object.keys(schema.shape)).toContain(TITLE_KEY)
+    expect(buildPrompt("invoice", "x").user).not.toContain(TITLE_KEY)
+    expect(buildPrompt("invoice", "x", true).user).toContain(TITLE_KEY)
+  })
+
+  it("cleans a model title or rejects it", () => {
+    expect(cleanTitle("  Invoice —\n Meridian  ")).toBe("Invoice — Meridian")
+    expect(cleanTitle("   ")).toBeNull()
+    expect(cleanTitle(42)).toBeNull()
+    expect(cleanTitle("x".repeat(300))).toHaveLength(MAX_TITLE_CHARS)
   })
 
   it("sends the parsed text inside delimiters with every field and its format", () => {

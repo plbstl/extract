@@ -61,9 +61,10 @@ export const versionQuery = (id: string, number: number) =>
 export function useUpload() {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: (input: { type: DocumentType; file: File }) => {
+    mutationFn: (input: { type: DocumentType; file: File; title: string }) => {
       const form = new FormData()
       form.set("type", input.type)
+      if (input.title.trim()) form.set("title", input.title.trim())
       form.set("file", input.file)
       return api<UploadResult>("/documents", { method: "POST", body: form })
     },

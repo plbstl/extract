@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'27ca3669a8f887afc5a28665629b128536ee232230fd9e601438440588810517'>;
+  StorageHashBase<'320e86435ee19a3a60e4ed6403b7993e527573ae945b66d0a913c3236efa8c8f'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2'>;
@@ -384,6 +384,7 @@ export namespace Models {
     id: FieldOutputTypes['public']['Document']['id'];
     title: FieldOutputTypes['public']['Document']['title'];
     type: FieldOutputTypes['public']['Document']['type'];
+    untitled: FieldOutputTypes['public']['Document']['untitled'];
     versions: public_Version[];
     readonly [RelationKeys]?: 'versions';
   };
@@ -508,6 +509,16 @@ type ContractBase = Omit<
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
                   readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly untitled: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', false>;
+                  };
                   readonly many: false;
                 };
               };
@@ -1037,6 +1048,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly untitled: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
             };
             readonly relations: {
               readonly versions: {
@@ -1059,6 +1074,7 @@ type ContractBase = Omit<
                 readonly id: { readonly column: 'id' };
                 readonly title: { readonly column: 'title' };
                 readonly type: { readonly column: 'type' };
+                readonly untitled: { readonly column: 'untitled' };
               };
             };
           };

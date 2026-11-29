@@ -38,6 +38,7 @@ function UploadForm() {
   const navigate = useNavigate()
   const [type, setType] = useState<DocumentType>("invoice")
   const [file, setFile] = useState<File | null>(null)
+  const [title, setTitle] = useState("")
   return (
     <Card>
       <CardHeader>
@@ -50,9 +51,10 @@ function UploadForm() {
             e.preventDefault()
             if (!file) return
             upload.mutate(
-              { type, file },
+              { type, file, title },
               {
                 onSuccess: (result) => {
+                  setTitle("")
                   void navigate(`/documents/${result.documentId}`)
                 },
               }
@@ -82,6 +84,16 @@ function UploadForm() {
               type="file"
               accept="application/pdf"
               onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+            />
+          </div>
+          <div className="grid min-w-48 flex-1 gap-1.5">
+            <Label htmlFor="title">Title</Label>
+            <Input
+              id="title"
+              value={title}
+              maxLength={200}
+              placeholder="Optional: written from the PDF if left blank"
+              onChange={(e) => setTitle(e.target.value)}
             />
           </div>
           <Button type="submit" disabled={!file || upload.isPending}>

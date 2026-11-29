@@ -54,6 +54,9 @@ model Document {
   id        String       @id @default(sql`(gen_random_uuid())::text`)
   type      DocumentType
   title     String
+  // Uploaded without a title: `title` holds the filename until the first
+  // extraction commits a model-written one.
+  untitled  Boolean      @default(false)
   createdAt DateTime     @default(now()) @map("created_at")
   versions  Version[]
 

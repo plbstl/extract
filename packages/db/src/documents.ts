@@ -37,13 +37,13 @@ const toRef = (r: {
 export type NewPdf = { pdf: Uint8Array; sha256: string }
 
 export async function createDocument(
-  input: { type: DocumentType; title: string } & NewPdf
+  input: { type: DocumentType; title: string; untitled: boolean } & NewPdf
 ): Promise<VersionRef> {
   return db.transaction(async (tx) => {
     const doc = onlyRow(
       await tx.query(
         tx.raw
-          .sql`INSERT INTO documents (type, title) VALUES (${input.type}, ${input.title}) RETURNING id`
+          .sql`INSERT INTO documents (type, title, untitled) VALUES (${input.type}, ${input.title}, ${input.untitled}) RETURNING id`
           .returnsRow({ id: "pg/text@1" })
           .build()
       )

@@ -191,6 +191,13 @@
                   "namespaceId": "public",
                   "plane": "domain"
                 }
+              },
+              "untitled": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/bool@1",
+                  "kind": "scalar"
+                }
               }
             },
             "relations": {
@@ -223,6 +230,9 @@
                 },
                 "type": {
                   "column": "type"
+                },
+                "untitled": {
+                  "column": "untitled"
                 }
               },
               "namespaceId": "public",
@@ -920,6 +930,15 @@
                     "namespaceId": "public",
                     "plane": "storage"
                   }
+                },
+                "untitled": {
+                  "codecId": "pg/bool@1",
+                  "dataType": "pg/bool",
+                  "default": {
+                    "kind": "literal",
+                    "value": false
+                  },
+                  "nullable": false
                 }
               },
               "foreignKeys": [],
@@ -1570,7 +1589,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "27ca3669a8f887afc5a28665629b128536ee232230fd9e601438440588810517"
+    "storageHash": "320e86435ee19a3a60e4ed6403b7993e527573ae945b66d0a913c3236efa8c8f"
   },
   "capabilities": {
     "postgres": {

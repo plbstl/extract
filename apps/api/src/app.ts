@@ -159,7 +159,9 @@ export function createApp(deps: {
     const file = pdfOf(req)
     const version = await createDocument({
       type: body.type,
+      // Without a title the filename stands in until the model writes one.
       title: body.title || file.originalname.replace(/\.pdf$/i, ""),
+      untitled: !body.title,
       pdf: file.buffer,
       sha256: sha256(file.buffer),
     })
