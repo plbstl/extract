@@ -2,6 +2,7 @@ import { createNodeRedisClient, Queue, Worker } from "bullmq"
 import { createClient } from "redis"
 
 import { loadEnv } from "#lib/env.ts"
+import { retryUntil } from "#lib/retry.ts"
 import { EXTRACTION_QUEUE, type ExtractionJob } from "@workspace/core"
 import { db, releaseLease } from "@workspace/db"
 import { claudeExtractor } from "./extract.ts"
@@ -61,9 +62,20 @@ async function stop() {
   stopSweeper()
   shutdown.abort()
   // Hand in-flight versions back now instead of waiting out their leases.
-  await Promise.allSettled(
-    [...inFlight].map(([id, attempt]) => releaseLease(id, attempt))
+  // `docker compose restart` stops Postgres at the same moment, so keep trying
+  // while it comes back, inside compose's 10 s stop grace period. A release that
+  // never lands costs a lost lease and a 30 s wait, nothing more.
+  const releases = await Promise.allSettled(
+    [...inFlight].map(([id, attempt]) =>
+      retryUntil(() => releaseLease(id, attempt), { deadlineMs: 8_000 })
+    )
   )
+  for (const r of releases)
+    if (r.status === "rejected")
+      console.error(
+        "release:",
+        r.reason instanceof Error ? r.reason.message : r.reason
+      )
   await Promise.allSettled([worker.close(true), queue.close()])
   await Promise.allSettled([redis.close(), db.close()])
   process.exit(0)
