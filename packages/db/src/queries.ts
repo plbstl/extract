@@ -43,28 +43,44 @@ const latest = (
         carriedFromReviewId: carriedFrom,
       }
 
-export async function listDocuments(): Promise<DocumentSummary[]> {
-  const docs = await db.query(
-    db.raw.sql`
+type Reader = Pick<typeof db, "query" | "execute" | "raw">
+
+// Each read view runs several queries; one snapshot keeps them consistent, so a
+// version committed between them can't pair one version's status with
+// another's values.
+const snapshot = <T>(read: (tx: Reader) => Promise<T>): Promise<T> =>
+  db.transaction(async (tx) => {
+    await tx.execute(
+      tx.raw.sql`SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY`
+        .affectedCount()
+        .build()
+    )
+    return read(tx)
+  })
+
+export const listDocuments = (): Promise<DocumentSummary[]> =>
+  snapshot(async (tx) => {
+    const docs = await tx.query(
+      tx.raw.sql`
       SELECT d.id, d.type, d.title, v.number, v.status, v.error, v.created_at,
              (v.status = 'extracting' AND v.lease_until < now()) AS stalled
       FROM documents d
       JOIN LATERAL (SELECT * FROM versions WHERE document_id = d.id ORDER BY number DESC LIMIT 1) v ON true
       ORDER BY d.created_at, d.id`
-      .returnsRow({
-        id: "pg/text@1",
-        type: "pg/text@1",
-        title: "pg/text@1",
-        number: "pg/int4@1",
-        status: "pg/text@1",
-        error: nullableText,
-        created_at: "pg/timestamptz-date@1",
-        stalled: { codecId: "pg/bool@1", nullable: true },
-      })
-      .build()
-  )
-  const values = await db.query(
-    db.raw.sql`
+        .returnsRow({
+          id: "pg/text@1",
+          type: "pg/text@1",
+          title: "pg/text@1",
+          number: "pg/int4@1",
+          status: "pg/text@1",
+          error: nullableText,
+          created_at: "pg/timestamptz-date@1",
+          stalled: { codecId: "pg/bool@1", nullable: true },
+        })
+        .build()
+    )
+    const values = await tx.query(
+      tx.raw.sql`
       SELECT d.id AS document_id, ev.value, r.action, r.value AS review_value, r.carried_from_review_id
       FROM documents d
       JOIN LATERAL (SELECT id FROM versions WHERE document_id = d.id ORDER BY number DESC LIMIT 1) v ON true
@@ -73,73 +89,74 @@ export async function listDocuments(): Promise<DocumentSummary[]> {
         SELECT action, value, carried_from_review_id FROM reviews
         WHERE value_id = ev.id ORDER BY id DESC LIMIT 1
       ) r ON true`
-      .returnsRow({
-        document_id: "pg/text@1",
-        value: nullableText,
-        action: nullableText,
-        review_value: nullableText,
-        carried_from_review_id: nullableInt,
-      })
-      .build()
-  )
-  return docs.map((d) => ({
-    id: d.id,
-    type: oneOf(DOCUMENT_TYPES, d.type),
-    title: d.title,
-    version: {
-      number: d.number,
-      status: oneOf(VERSION_STATUSES, d.status),
-      stalled: d.stalled === true,
-      error: d.error,
-      createdAt: d.created_at.toISOString(),
-    },
-    progress: progress(
-      values
-        .filter((v) => v.document_id === d.id)
-        .map((v) => ({
-          value: v.value,
-          latestReview: latest(
-            v.action,
-            v.review_value,
-            v.carried_from_review_id
-          ),
-        }))
-    ),
-  }))
-}
+        .returnsRow({
+          document_id: "pg/text@1",
+          value: nullableText,
+          action: nullableText,
+          review_value: nullableText,
+          carried_from_review_id: nullableInt,
+        })
+        .build()
+    )
+    return docs.map((d) => ({
+      id: d.id,
+      type: oneOf(DOCUMENT_TYPES, d.type),
+      title: d.title,
+      version: {
+        number: d.number,
+        status: oneOf(VERSION_STATUSES, d.status),
+        stalled: d.stalled === true,
+        error: d.error,
+        createdAt: d.created_at.toISOString(),
+      },
+      progress: progress(
+        values
+          .filter((v) => v.document_id === d.id)
+          .map((v) => ({
+            value: v.value,
+            latestReview: latest(
+              v.action,
+              v.review_value,
+              v.carried_from_review_id
+            ),
+          }))
+      ),
+    }))
+  })
 
 // `number` null means the current version.
-export async function getDocumentView(
+export const getDocumentView = (
   documentId: string,
   number: number | null = null
-): Promise<DocumentView | null> {
-  const versions = await db.query(
-    db.raw.sql`
+): Promise<DocumentView | null> =>
+  snapshot(async (tx) => {
+    const versions = await tx.query(
+      tx.raw.sql`
       SELECT d.type, d.title, v.id, v.number, v.status, v.error, v.created_at, v.text, v.text_sha256,
              (v.status = 'extracting' AND v.lease_until < now()) AS stalled
       FROM documents d JOIN versions v ON v.document_id = d.id
       WHERE d.id = ${documentId} ORDER BY v.number`
-      .returnsRow({
-        type: "pg/text@1",
-        title: "pg/text@1",
-        id: "pg/text@1",
-        number: "pg/int4@1",
-        status: "pg/text@1",
-        error: nullableText,
-        created_at: "pg/timestamptz-date@1",
-        text: nullableText,
-        text_sha256: nullableText,
-        stalled: { codecId: "pg/bool@1", nullable: true },
-      })
-      .build()
-  )
-  const current = versions.at(-1)
-  const version =
-    number === null ? current : versions.find((v) => v.number === number)
-  if (!current || !version) return null
+        .returnsRow({
+          type: "pg/text@1",
+          title: "pg/text@1",
+          id: "pg/text@1",
+          number: "pg/int4@1",
+          status: "pg/text@1",
+          error: nullableText,
+          created_at: "pg/timestamptz-date@1",
+          text: nullableText,
+          text_sha256: nullableText,
+          stalled: { codecId: "pg/bool@1", nullable: true },
+        })
+        .build()
+    )
+    const current = versions.at(-1)
+    const version =
+      number === null ? current : versions.find((v) => v.number === number)
+    if (!current || !version) return null
 
-  const rows = await db.query(
-    db.raw.sql`
+    const rows = await tx.query(
+      tx.raw.sql`
       SELECT ev.id, ev.field, ev.type, ev.value, ev.quote, ev.gap_reason, ev.change,
              r.action, r.value AS review_value, r.note, r.carried_from_review_id, r.created_at AS reviewed_at,
              pv.value AS prev_value, pv.quote AS prev_quote, pvv.number AS prev_number,
@@ -155,116 +172,120 @@ export async function getDocumentView(
         SELECT action, value, note FROM reviews WHERE value_id = pv.id ORDER BY id DESC LIMIT 1
       ) pr ON true
       WHERE ev.version_id = ${version.id}`
-      .returnsRow({
-        id: "pg/text@1",
-        field: "pg/text@1",
-        type: "pg/text@1",
-        value: nullableText,
-        quote: nullableText,
-        gap_reason: nullableText,
-        change: "pg/text@1",
-        action: nullableText,
-        review_value: nullableText,
-        note: nullableText,
-        carried_from_review_id: nullableInt,
-        reviewed_at: { codecId: "pg/timestamptz-date@1", nullable: true },
-        prev_value: nullableText,
-        prev_quote: nullableText,
-        prev_number: nullableInt,
-        prev_action: nullableText,
-        prev_review_value: nullableText,
-        prev_note: nullableText,
-      })
-      .build()
-  )
+        .returnsRow({
+          id: "pg/text@1",
+          field: "pg/text@1",
+          type: "pg/text@1",
+          value: nullableText,
+          quote: nullableText,
+          gap_reason: nullableText,
+          change: "pg/text@1",
+          action: nullableText,
+          review_value: nullableText,
+          note: nullableText,
+          carried_from_review_id: nullableInt,
+          reviewed_at: { codecId: "pg/timestamptz-date@1", nullable: true },
+          prev_value: nullableText,
+          prev_quote: nullableText,
+          prev_number: nullableInt,
+          prev_action: nullableText,
+          prev_review_value: nullableText,
+          prev_note: nullableText,
+        })
+        .build()
+    )
 
-  const type = oneOf(DOCUMENT_TYPES, version.type)
-  const order = EXPECTED_FIELDS[type].map((f) => f.field)
-  const documentText = version.text
-  const values: ValueView[] = rows
-    .map((r) => {
-      const review = latest(r.action, r.review_value, r.carried_from_review_id)
-      const prevReview = latest(r.prev_action, r.prev_review_value, null)
-      const { quote } = r
-      return {
-        id: r.id,
-        field: r.field,
-        type: oneOf(FIELD_TYPES, r.type),
-        extracted: {
-          value: r.value,
-          quote,
-          gapReason: r.gap_reason,
-        },
-        effectiveValue: effectiveValue(r.value, review),
-        status: reviewStatus(review),
-        // The review and its timestamp come from the same row.
-        review: review &&
-          r.reviewed_at && {
-            action: review.action,
-            value: review.value,
-            note: r.note,
-            carried: review.carriedFromReviewId !== null,
-            at: r.reviewed_at.toISOString(),
-          },
-        change: oneOf(VALUE_CHANGES, r.change),
-        highlight: quote && documentText ? locate(quote, documentText) : null,
-        previous:
-          r.prev_number === null
-            ? null
-            : {
-                version: r.prev_number,
-                value: r.prev_value,
-                quote: r.prev_quote,
-                effectiveValue: effectiveValue(r.prev_value, prevReview),
-                review: prevReview && {
-                  action: prevReview.action,
-                  value: prevReview.value,
-                  note: r.prev_note,
-                },
-              },
-      }
-    })
-    .toSorted((a, b) => order.indexOf(a.field) - order.indexOf(b.field))
-
-  const previousExtracted = versions.findLast(
-    (v) => v.number < version.number && v.status === "extracted"
-  )
-  return {
-    id: documentId,
-    type,
-    title: version.title,
-    version: {
-      number: version.number,
-      status: oneOf(VERSION_STATUSES, version.status),
-      stalled: version.stalled === true,
-      error: version.error,
-      createdAt: version.created_at.toISOString(),
-      isCurrent: version.id === current.id,
-      textUnchangedFrom:
-        previousExtracted &&
-        version.text_sha256 !== null &&
-        previousExtracted.text_sha256 === version.text_sha256
-          ? previousExtracted.number
-          : null,
-    },
-    versions: versions.map((v) => ({
-      number: v.number,
-      status: oneOf(VERSION_STATUSES, v.status),
-    })),
-    text: documentText,
-    values,
-    progress: progress(
-      rows.map((r) => ({
-        value: r.value,
-        latestReview: latest(
+    const type = oneOf(DOCUMENT_TYPES, version.type)
+    const order = EXPECTED_FIELDS[type].map((f) => f.field)
+    const documentText = version.text
+    const values: ValueView[] = rows
+      .map((r) => {
+        const review = latest(
           r.action,
           r.review_value,
           r.carried_from_review_id
-        ),
-      }))
-    ),
-  }
-}
+        )
+        const prevReview = latest(r.prev_action, r.prev_review_value, null)
+        const { quote } = r
+        return {
+          id: r.id,
+          field: r.field,
+          type: oneOf(FIELD_TYPES, r.type),
+          extracted: {
+            value: r.value,
+            quote,
+            gapReason: r.gap_reason,
+          },
+          effectiveValue: effectiveValue(r.value, review),
+          status: reviewStatus(review),
+          // The review and its timestamp come from the same row.
+          review: review &&
+            r.reviewed_at && {
+              action: review.action,
+              value: review.value,
+              note: r.note,
+              carried: review.carriedFromReviewId !== null,
+              at: r.reviewed_at.toISOString(),
+            },
+          change: oneOf(VALUE_CHANGES, r.change),
+          highlight: quote && documentText ? locate(quote, documentText) : null,
+          previous:
+            r.prev_number === null
+              ? null
+              : {
+                  version: r.prev_number,
+                  value: r.prev_value,
+                  quote: r.prev_quote,
+                  effectiveValue: effectiveValue(r.prev_value, prevReview),
+                  review: prevReview && {
+                    action: prevReview.action,
+                    value: prevReview.value,
+                    note: r.prev_note,
+                  },
+                },
+        }
+      })
+      .toSorted((a, b) => order.indexOf(a.field) - order.indexOf(b.field))
+
+    const previousExtracted = versions.findLast(
+      (v) => v.number < version.number && v.status === "extracted"
+    )
+    return {
+      id: documentId,
+      type,
+      title: version.title,
+      version: {
+        number: version.number,
+        status: oneOf(VERSION_STATUSES, version.status),
+        stalled: version.stalled === true,
+        error: version.error,
+        createdAt: version.created_at.toISOString(),
+        isCurrent: version.id === current.id,
+        textUnchangedFrom:
+          previousExtracted &&
+          version.text_sha256 !== null &&
+          previousExtracted.text_sha256 === version.text_sha256
+            ? previousExtracted.number
+            : null,
+      },
+      versions: versions.map((v) => ({
+        number: v.number,
+        status: oneOf(VERSION_STATUSES, v.status),
+      })),
+      text: documentText,
+      values,
+      progress: progress(
+        rows.map((r) => ({
+          value: r.value,
+          latestReview: latest(
+            r.action,
+            r.review_value,
+            r.carried_from_review_id
+          ),
+        }))
+      ),
+    }
+  })
 
 export type ReviewInput =
   | { action: "approve"; note?: string | undefined }
