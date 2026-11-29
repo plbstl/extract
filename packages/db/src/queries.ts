@@ -20,16 +20,15 @@ import type {
   ValueView,
 } from "@workspace/core/api"
 
-import { param } from "@prisma/orm-postgres/relational-core/expression"
-
 import { db } from "./prisma/db.ts"
-import { oneOf } from "./rows.ts"
-
-const textParam = (value: string | null) =>
-  param(value, { codecId: "pg/text@1" })
-
-const nullableText = { codecId: "pg/text@1", nullable: true } as const
-const nullableInt = { codecId: "pg/int4@1", nullable: true } as const
+import {
+  nullableBool,
+  nullableDate,
+  nullableInt,
+  nullableText,
+  oneOf,
+  textParam,
+} from "./rows.ts"
 
 const latest = (
   action: string | null,
@@ -76,7 +75,7 @@ export const listDocuments = (): Promise<DocumentSummary[]> =>
           status: "pg/text@1",
           error: nullableText,
           created_at: "pg/timestamptz-date@1",
-          stalled: { codecId: "pg/bool@1", nullable: true },
+          stalled: nullableBool,
         })
         .build()
     )
@@ -147,7 +146,7 @@ export const getDocumentView = (
           created_at: "pg/timestamptz-date@1",
           text: nullableText,
           text_sha256: nullableText,
-          stalled: { codecId: "pg/bool@1", nullable: true },
+          stalled: nullableBool,
         })
         .build()
     )
@@ -185,7 +184,7 @@ export const getDocumentView = (
           review_value: nullableText,
           note: nullableText,
           carried_from_review_id: nullableInt,
-          reviewed_at: { codecId: "pg/timestamptz-date@1", nullable: true },
+          reviewed_at: nullableDate,
           prev_value: nullableText,
           prev_quote: nullableText,
           prev_number: nullableInt,

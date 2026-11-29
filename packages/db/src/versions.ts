@@ -7,16 +7,14 @@ import {
   type PreviousValue,
 } from "@workspace/core"
 
-import { param } from "@prisma/orm-postgres/relational-core/expression"
-
 import { db } from "./prisma/db.ts"
-import { oneOf } from "./rows.ts"
-
-// Bare interpolations infer their codec from the value, which null has none of.
-const textParam = (value: string | null) =>
-  param(value, { codecId: "pg/text@1" })
-const jsonParam = (value: unknown) =>
-  param(value ?? null, { codecId: "pg/jsonb@1" })
+import {
+  jsonParam,
+  nullableInt,
+  nullableText,
+  oneOf,
+  textParam,
+} from "./rows.ts"
 
 // The version state machine (docs/architecture.md §2). Every write a worker makes
 // to `versions` after its claim carries the fence `id = $v AND attempt = $a AND
@@ -62,7 +60,7 @@ export async function claim(
           type: "pg/text@1",
           number: "pg/int4@1",
           pdf: "pg/bytea@1",
-          text: { codecId: "pg/text@1", nullable: true },
+          text: nullableText,
         })
         .build()
     )
@@ -158,7 +156,7 @@ export async function commitExtraction(
         .returnsRow({
           document_id: "pg/text@1",
           number: "pg/int4@1",
-          text: { codecId: "pg/text@1", nullable: true },
+          text: nullableText,
         })
         .build()
     )
@@ -186,12 +184,12 @@ export async function commitExtraction(
         .returnsRow({
           id: "pg/text@1",
           field: "pg/text@1",
-          value: { codecId: "pg/text@1", nullable: true },
-          quote: { codecId: "pg/text@1", nullable: true },
-          review_id: { codecId: "pg/int4@1", nullable: true },
-          action: { codecId: "pg/text@1", nullable: true },
-          review_value: { codecId: "pg/text@1", nullable: true },
-          note: { codecId: "pg/text@1", nullable: true },
+          value: nullableText,
+          quote: nullableText,
+          review_id: nullableInt,
+          action: nullableText,
+          review_value: nullableText,
+          note: nullableText,
         })
         .build()
     )
