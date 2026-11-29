@@ -268,7 +268,7 @@ async function finishAttempt(
   q: Executor,
   versionId: string,
   attempt: number,
-  outcome: "succeeded" | "failed" | "abandoned" | "discarded",
+  outcome: "succeeded" | "discarded",
   error: string | null,
   response: unknown
 ) {
@@ -293,24 +293,35 @@ const discardAttempt = (versionId: string, attempt: number) =>
     undefined
   )
 
-// A failure is a state: visible, with its reason, and retryable.
+// A failure is a state: visible, with its reason, and retryable. One statement,
+// like the release and the sweep, so the version and its attempt record can't
+// disagree if Postgres goes away halfway.
 export async function failAttempt(
   versionId: string,
   attempt: number,
   error: string,
   response?: unknown
 ): Promise<boolean> {
-  const { affectedRows } = await db.execute(
+  const failed = await db.query(
     db.raw.sql`
-      UPDATE versions SET status = 'failed', error = ${error}, lease_until = NULL
-      WHERE id = ${versionId} AND attempt = ${attempt} AND status = 'extracting'`
-      .affectedCount()
+      WITH failed AS (
+        UPDATE versions SET status = 'failed', error = ${error}, lease_until = NULL
+        WHERE id = ${versionId} AND attempt = ${attempt} AND status = 'extracting'
+        RETURNING id, attempt
+      ), closed AS (
+        UPDATE extraction_attempts a
+        SET outcome = 'failed', error = ${error}, finished_at = now(),
+            response = COALESCE(${jsonParam(response)}, a.response)
+        FROM failed f
+        WHERE a.version_id = f.id AND a.attempt = f.attempt AND a.outcome = 'running'
+      )
+      SELECT id FROM failed`
+      .returnsRow({ id: "pg/text@1" })
       .build()
   )
-  if (affectedRows === 1)
-    await finishAttempt(db, versionId, attempt, "failed", error, response)
-  else await discardAttempt(versionId, attempt)
-  return affectedRows === 1
+  if (failed.length === 1) return true
+  await discardAttempt(versionId, attempt)
+  return false
 }
 
 // Graceful shutdown hands the version back at once instead of waiting out the lease.

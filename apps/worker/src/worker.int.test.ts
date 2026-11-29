@@ -224,6 +224,13 @@ describe("processVersion", () => {
     expect(outcome).toBe("failed")
     expect(called).toBe(false)
     expect((await versionState(v.id)).error).toMatch(/^the text is too long/)
+    expect(await attemptsOf(v.id)).toEqual([
+      {
+        attempt: 1,
+        outcome: "failed",
+        error: expect.stringMatching(/^the text is too long/),
+      },
+    ])
   })
 
   it("stores a fabricated quote as a gap, never the value", async () => {
