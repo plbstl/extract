@@ -3,7 +3,7 @@ import { dateInText, isoDate } from "./dates.ts"
 import type { FieldType } from "./types.ts"
 import { locate, normalize } from "./normalize.ts"
 
-export const GAP_CODES = [
+const GAP_CODES = [
   "missing_from_response",
   "not_stated",
   "no_quote",

@@ -21,8 +21,8 @@ import {
 // status = 'extracting'`. Attempt records are keyed by (version, attempt) and
 // only a running one is closed, so a fenced-out worker can't rewrite them either.
 
-export const LEASE_SECONDS = 30
-export const MAX_LOST_LEASES = 3
+const LEASE_SECONDS = 30
+const MAX_LOST_LEASES = 3
 
 export type Claim = {
   versionId: string

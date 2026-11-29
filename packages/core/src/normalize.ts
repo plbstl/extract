@@ -21,7 +21,7 @@ const FOLD = new Map<string, string>([
 
 const WHITESPACE = /\s/u
 
-export type NormalizedText = {
+type NormalizedText = {
   text: string
   // For each UTF-16 unit of `text`, the [start, end) range of the original it came from.
   starts: number[]
@@ -31,7 +31,7 @@ export type NormalizedText = {
 // The one normalization behind validation, locate and carry-over: NFKC per code
 // point, typographic folding, whitespace runs to one space, trimmed, case kept.
 // Working per code point is what lets locate map a match back to the original.
-export function normalizeWithMap(input: string): NormalizedText {
+function normalizeWithMap(input: string): NormalizedText {
   let text = ""
   const starts: number[] = []
   const ends: number[] = []
