@@ -312,26 +312,30 @@ export async function failAttempt(
 }
 
 // Graceful shutdown hands the version back at once instead of waiting out the lease.
+// One statement, like the sweep: Postgres may be shutting down alongside the
+// worker, and a half-applied release would leave the attempt record `running`.
+// False when the fence no longer matches, so there is nothing to hand back.
 export async function releaseLease(
   versionId: string,
   attempt: number
-): Promise<void> {
-  const { affectedRows } = await db.execute(
+): Promise<boolean> {
+  const released = await db.query(
     db.raw.sql`
-      UPDATE versions SET status = 'queued', lease_until = NULL
-      WHERE id = ${versionId} AND attempt = ${attempt} AND status = 'extracting'`
-      .affectedCount()
+      WITH released AS (
+        UPDATE versions SET status = 'queued', lease_until = NULL
+        WHERE id = ${versionId} AND attempt = ${attempt} AND status = 'extracting'
+        RETURNING id, attempt
+      ), abandoned AS (
+        UPDATE extraction_attempts a
+        SET outcome = 'abandoned', error = 'worker shut down', finished_at = now()
+        FROM released r
+        WHERE a.version_id = r.id AND a.attempt = r.attempt AND a.outcome = 'running'
+      )
+      SELECT id FROM released`
+      .returnsRow({ id: "pg/text@1" })
       .build()
   )
-  if (affectedRows === 1)
-    await finishAttempt(
-      db,
-      versionId,
-      attempt,
-      "abandoned",
-      "worker shut down",
-      undefined
-    )
+  return released.length === 1
 }
 
 export type Sweep = {

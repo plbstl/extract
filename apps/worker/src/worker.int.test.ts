@@ -18,6 +18,7 @@ import {
   commitExtraction,
   createDocument,
   db,
+  releaseLease,
   retryCurrent,
   sweep,
 } from "@workspace/db"
@@ -106,6 +107,18 @@ const valuesOf = (id: string) =>
         gap_reason: { codecId: "pg/text@1", nullable: true },
         change: "pg/text@1",
         carried: "pg/int4@1",
+      })
+      .build()
+  )
+const attemptsOf = (id: string) =>
+  db.query(
+    db.raw.sql`
+      SELECT attempt, outcome, error FROM extraction_attempts
+      WHERE version_id = ${id} ORDER BY attempt`
+      .returnsRow({
+        attempt: "pg/int4@1",
+        outcome: "pg/text@1",
+        error: { codecId: "pg/text@1", nullable: true },
       })
       .build()
   )
@@ -247,6 +260,21 @@ describe("fencing and leases", () => {
     expect(second!.attempt).toBe(first!.attempt + 1)
     expect(await commitExtraction(v.id, first!.attempt, [], null)).toBe(false)
     expect((await versionState(v.id)).status).toBe("extracting")
+  })
+
+  it("hands a version back on shutdown without counting a lost lease", async () => {
+    const v = await newInvoice()
+    const claimed = await claim(v.id, "fake")
+    expect(await releaseLease(v.id, claimed!.attempt)).toBe(true)
+    expect(await versionState(v.id)).toMatchObject({
+      status: "queued",
+      lost_leases: 0,
+    })
+    expect(await attemptsOf(v.id)).toEqual([
+      { attempt: 1, outcome: "abandoned", error: "worker shut down" },
+    ])
+    // Fenced: a second release, or one from a worker that lost the lease, is a no-op.
+    expect(await releaseLease(v.id, claimed!.attempt)).toBe(false)
   })
 
   it("requeues a version whose worker vanished and fails it on the third lost lease", async () => {
