@@ -351,7 +351,7 @@ Cut triggers: if the API isn't done by 21:30 UTC, the UI drops upload forms and 
 ## 12. At 10,000 documents
 
 - PDFs move to object storage, and Postgres keeps the hash and the key.
-- Progress counts come from maintained counters instead of aggregating reviews on every list request. Add an index on `versions(status, lease_until)` for the sweeper and on `reviews(value_id, id DESC)` for latest-review lookups.
+- Progress counts come from maintained counters instead of aggregating reviews on every list request. The indexes the sweeper and the latest-review lookups need, `versions(status, lease_until)` and `reviews(value_id, id)`, already exist.
 - The sweep becomes a batched `FOR UPDATE SKIP LOCKED` with a limit. Workers scale horizontally, with concurrency set by Anthropic rate limits.
 - Bulk re-extraction goes through the Message Batches API (half price, asynchronous), which suits a queue that already tolerates latency.
 - The list gets pagination and server-side filters (needs review, failed).
