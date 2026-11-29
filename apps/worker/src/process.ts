@@ -119,6 +119,8 @@ export async function processVersion(
     const call = await deps.extract(claimed.documentType, text, signal)
     await recordPrompt(versionId, attempt, call.prompt)
     if (!call.ok) {
+      // A deadline, a lost lease or SIGTERM: the catch below decides.
+      signal.throwIfAborted()
       const failed = await failAttempt(
         versionId,
         attempt,

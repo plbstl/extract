@@ -63,17 +63,18 @@ export function claudeExtractor(options: {
         return fail("the response did not match the output schema")
       return { prompt, response, ok: true, fields: response.parsed_output }
     } catch (err) {
-      if (signal.aborted) throw err
-      if (err instanceof APIError) {
-        return {
-          prompt,
-          response: null,
-          ok: false,
-          error:
-            `Anthropic API error ${err.status ?? ""}: ${err.message}`.trim(),
-        }
+      // Returned, never thrown, so the worker records the prompt of every
+      // attempt. An abort is reported by the signal's reason, not this error.
+      return {
+        prompt,
+        response: null,
+        ok: false,
+        error: signal.aborted
+          ? "aborted"
+          : err instanceof APIError
+            ? `Anthropic API error ${err.status ?? ""}: ${err.message}`.trim()
+            : `internal error: ${err instanceof Error ? err.message : String(err)}`,
       }
-      throw err
     }
   }
 }

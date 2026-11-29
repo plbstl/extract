@@ -233,6 +233,36 @@ describe("processVersion", () => {
     ])
   })
 
+  it("fails an attempt at its deadline and keeps the prompt it sent", async () => {
+    const v = await newInvoice()
+    const outcome = await processVersion(v.id, {
+      ...deps(async (_type, _text, signal) => {
+        await new Promise((resolve) =>
+          signal.addEventListener("abort", resolve, { once: true })
+        )
+        return {
+          prompt: { sent: true },
+          response: null,
+          ok: false,
+          error: "aborted",
+        }
+      }),
+      deadlineMs: 50,
+    })
+    expect(outcome).toBe("failed")
+    expect((await versionState(v.id)).error).toMatch(/deadline/)
+    const [record] = await db.query(
+      db.raw
+        .sql`SELECT outcome, prompt FROM extraction_attempts WHERE version_id = ${v.id}`
+        .returnsRow({
+          outcome: "pg/text@1",
+          prompt: { codecId: "pg/jsonb@1", nullable: true },
+        })
+        .build()
+    )
+    expect(record).toEqual({ outcome: "failed", prompt: { sent: true } })
+  })
+
   it("stores a fabricated quote as a gap, never the value", async () => {
     const v = await newInvoice()
     const extract = fake({
