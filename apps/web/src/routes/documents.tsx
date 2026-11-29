@@ -25,6 +25,7 @@ import { Skeleton } from "@workspace/ui/components/skeleton"
 
 import {
   DOCUMENT_TYPE_LABELS,
+  formatDateTime,
   isActive,
   isDocumentType,
   VERSION_STATUS_LABELS,
@@ -109,6 +110,14 @@ function DocumentRow({ doc }: { doc: DocumentSummary }) {
         <div className="truncate font-medium">{doc.title}</div>
         <div className="text-xs text-muted-foreground">
           {DOCUMENT_TYPE_LABELS[doc.type]}
+          {version.extractedAt && (
+            <>
+              {" · Extracted "}
+              <time dateTime={version.extractedAt}>
+                {formatDateTime(version.extractedAt)}
+              </time>
+            </>
+          )}
         </div>
       </div>
       <div className="text-sm">v{version.number}</div>

@@ -19,6 +19,7 @@ import type { DocumentView, ValueView } from "@workspace/core/api"
 import {
   DOCUMENT_TYPE_LABELS,
   fieldLabel,
+  formatDateTime,
   formatValue,
   isActive,
   STATUS_LABELS,
@@ -391,6 +392,14 @@ function DocumentBody({
         <p className="text-sm">
           {DOCUMENT_TYPE_LABELS[view.type]} · v{version.number} ·{" "}
           {version.stalled ? "Stalled" : VERSION_STATUS_LABELS[version.status]}
+          {version.extractedAt && (
+            <>
+              {version.status === "extracted" ? " " : " · extracted "}
+              <time dateTime={version.extractedAt}>
+                {formatDateTime(version.extractedAt)}
+              </time>
+            </>
+          )}
           {version.status === "extracted" && (
             <>
               {" · "}

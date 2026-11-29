@@ -52,6 +52,8 @@ export type VersionSummary = {
   stalled: boolean
   error: string | null
   createdAt: string
+  // When the succeeded attempt committed; null until the version is extracted.
+  extractedAt: string | null
 }
 
 export type DocumentSummary = {

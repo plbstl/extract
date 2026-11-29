@@ -336,6 +336,7 @@ describe("listing", () => {
       version: { number: 1, status: "extracted", stalled: false },
       progress: { pending: 2, gaps: 1, total: 2 },
     })
+    expect(Date.parse(res.body[0].version.extractedAt)).not.toBeNaN()
   })
 })
 

@@ -78,7 +78,8 @@ export const listDocuments = (): Promise<DocumentSummary[]> =>
   snapshot(async (tx) => {
     const docs = await tx.query(
       tx.raw.sql`
-      SELECT d.id, d.type, d.title, v.number, v.status, v.error, v.created_at,
+      SELECT d.id, d.type, d.title, v.number, v.status, v.error, v.created_at, (SELECT max(finished_at) FROM extraction_attempts
+               WHERE version_id = v.id AND outcome = 'succeeded') AS extracted_at,
              (v.status = 'extracting' AND v.lease_until < now()) AS stalled
       FROM documents d
       JOIN LATERAL (SELECT * FROM versions WHERE document_id = d.id ORDER BY number DESC LIMIT 1) v ON true
@@ -91,6 +92,7 @@ export const listDocuments = (): Promise<DocumentSummary[]> =>
           status: "pg/text@1",
           error: nullableText,
           created_at: "pg/timestamptz-date@1",
+          extracted_at: nullableDate,
           stalled: nullableBool,
         })
         .build()
@@ -124,6 +126,7 @@ export const listDocuments = (): Promise<DocumentSummary[]> =>
         stalled: d.stalled === true,
         error: d.error,
         createdAt: d.created_at.toISOString(),
+        extractedAt: d.extracted_at?.toISOString() ?? null,
       },
       progress: progressOf(values.filter((v) => v.document_id === d.id)),
     }))
@@ -178,8 +181,9 @@ export const getDocumentView = (
   snapshot(async (tx) => {
     const versions = await tx.query(
       tx.raw.sql`
-      SELECT d.type, d.title, v.id, v.number, v.status, v.error, v.created_at, v.text, v.text_sha256,
-             (v.status = 'extracting' AND v.lease_until < now()) AS stalled
+      SELECT d.type, d.title, v.id, v.number, v.status, v.error, v.created_at, (SELECT max(finished_at) FROM extraction_attempts
+               WHERE version_id = v.id AND outcome = 'succeeded') AS extracted_at,
+             v.text, v.text_sha256, (v.status = 'extracting' AND v.lease_until < now()) AS stalled
       FROM documents d JOIN versions v ON v.document_id = d.id
       WHERE d.id = ${documentId} ORDER BY v.number`
         .returnsRow({
@@ -190,6 +194,7 @@ export const getDocumentView = (
           status: "pg/text@1",
           error: nullableText,
           created_at: "pg/timestamptz-date@1",
+          extracted_at: nullableDate,
           text: nullableText,
           text_sha256: nullableText,
           stalled: nullableBool,
@@ -305,6 +310,7 @@ export const getDocumentView = (
         stalled: version.stalled === true,
         error: version.error,
         createdAt: version.created_at.toISOString(),
+        extractedAt: version.extracted_at?.toISOString() ?? null,
         isCurrent: version.id === current.id,
         textUnchangedFrom:
           previousExtracted &&

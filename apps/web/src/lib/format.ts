@@ -48,5 +48,12 @@ export const VERSION_STATUS_LABELS: Record<VersionStatusView, string> = {
   superseded: "Superseded",
 }
 
+const dateTime = new Intl.DateTimeFormat(undefined, {
+  dateStyle: "medium",
+  timeStyle: "short",
+})
+
+export const formatDateTime = (iso: string) => dateTime.format(new Date(iso))
+
 export const isActive = (status: VersionStatusView) =>
   status === "queued" || status === "extracting"
