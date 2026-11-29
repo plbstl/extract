@@ -106,8 +106,23 @@ const uploaded = (version: VersionRef, duplicate: boolean): UploadResult => ({
   version: { id: version.id, number: version.number, status: version.status },
 })
 
-export function createApp(deps: { checks: HealthChecks; enqueue?: Enqueue }) {
+// A check must answer fast or count as down: node-redis queues commands while it
+// reconnects, so an unbounded ping would hold /health for its 5 s command timeout.
+function within<T>(ms: number, work: Promise<T>): Promise<T> {
+  let timer: NodeJS.Timeout | undefined
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`no answer within ${ms} ms`)), ms)
+  })
+  return Promise.race([work, timeout]).finally(() => clearTimeout(timer))
+}
+
+export function createApp(deps: {
+  checks: HealthChecks
+  enqueue?: Enqueue
+  checkTimeoutMs?: number
+}) {
   const enqueue = deps.enqueue ?? (() => {})
+  const checkTimeoutMs = deps.checkTimeoutMs ?? 1000
   const app = express()
   app.disable("x-powered-by")
   app.use(express.json())
@@ -116,7 +131,7 @@ export function createApp(deps: { checks: HealthChecks; enqueue?: Enqueue }) {
     const results = await Promise.all(
       Object.entries(deps.checks).map(async ([name, check]) => {
         try {
-          await check()
+          await within(checkTimeoutMs, check())
           return [name, "ok"] as const
         } catch (err) {
           return [name, err instanceof Error ? err.message : "failed"] as const

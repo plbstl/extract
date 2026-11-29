@@ -16,6 +16,22 @@ describe("GET /health", () => {
     })
   })
 
+  it("503 within the check timeout when a dependency never answers", async () => {
+    const app = createApp({
+      checks: {
+        postgres: async () => 1,
+        redis: () => new Promise(() => {}),
+      },
+      checkTimeoutMs: 20,
+    })
+    const res = await request(app).get("/health")
+    expect(res.status).toBe(503)
+    expect(res.body.checks).toEqual({
+      postgres: "ok",
+      redis: "no answer within 20 ms",
+    })
+  })
+
   it("503 and names the failing dependency", async () => {
     const app = createApp({
       checks: {
