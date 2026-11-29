@@ -545,7 +545,14 @@ export function DocumentPage() {
   return <DocumentState query={useQuery(documentQuery(id))} />
 }
 
+function VersionState({ id, number }: { id: string; number: number }) {
+  return <DocumentState query={useQuery(versionQuery(id, number))} />
+}
+
 export function VersionPage() {
   const { id = "", number = "" } = useParams()
-  return <DocumentState query={useQuery(versionQuery(id, Number(number)))} />
+  // A path that names no version is not found, never a fetch of /versions/NaN.
+  if (!/^[1-9]\d*$/.test(number))
+    return <DocumentState query={{ error: null, isLoading: false }} />
+  return <VersionState id={id} number={Number(number)} />
 }
