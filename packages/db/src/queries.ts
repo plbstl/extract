@@ -243,7 +243,6 @@ export const getDocumentView = (
 
     const type = oneOf(DOCUMENT_TYPES, version.type)
     const order = EXPECTED_FIELDS[type].map((f) => f.field)
-    const documentText = version.text
     const values: ValueView[] = rows
       .map((r) => {
         const review = latest(
@@ -252,14 +251,13 @@ export const getDocumentView = (
           r.carried_from_review_id
         )
         const prevReview = latest(r.prev_action, r.prev_review_value, null)
-        const { quote } = r
         return {
           id: r.id,
           field: r.field,
           type: oneOf(FIELD_TYPES, r.type),
           extracted: {
             value: r.value,
-            quote,
+            quote: r.quote,
             gapReason: r.gap_reason,
           },
           effectiveValue: effectiveValue(r.value, review),
@@ -274,7 +272,8 @@ export const getDocumentView = (
               at: r.reviewed_at.toISOString(),
             },
           change: oneOf(VALUE_CHANGES, r.change),
-          highlight: quote && documentText ? locate(quote, documentText) : null,
+          highlight:
+            r.quote && version.text ? locate(r.quote, version.text) : null,
           previous:
             r.prev_number === null
               ? null
@@ -318,18 +317,9 @@ export const getDocumentView = (
         number: v.number,
         status: oneOf(VERSION_STATUSES, v.status),
       })),
-      text: documentText,
+      text: version.text,
       values,
-      progress: progress(
-        rows.map((r) => ({
-          value: r.value,
-          latestReview: latest(
-            r.action,
-            r.review_value,
-            r.carried_from_review_id
-          ),
-        }))
-      ),
+      progress: progressOf(rows),
     }
   })
 
