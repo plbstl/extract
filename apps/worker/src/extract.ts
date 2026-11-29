@@ -3,6 +3,7 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod"
 
 import {
   buildPrompt,
+  errorMessage,
   outputSchema,
   type DocumentType,
   type ModelField,
@@ -73,7 +74,7 @@ export function claudeExtractor(options: {
           ? "aborted"
           : err instanceof APIError
             ? `Anthropic API error ${err.status ?? ""}: ${err.message}`.trim()
-            : `internal error: ${err instanceof Error ? err.message : String(err)}`,
+            : `internal error: ${errorMessage(err)}`,
       }
     }
   }

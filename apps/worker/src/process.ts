@@ -2,6 +2,7 @@ import { createHash } from "node:crypto"
 
 import { retryUntil } from "#lib/retry.ts"
 import {
+  errorMessage,
   EXPECTED_FIELDS,
   gapReason,
   MAX_TEXT_CHARS,
@@ -40,8 +41,6 @@ export type ProcessOutcome = "skipped" | "extracted" | "failed" | "discarded"
 class LeaseLost extends Error {}
 class DeadlinePassed extends Error {}
 
-const message = (err: unknown) =>
-  err instanceof Error ? err.message : String(err)
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex")
 
 export async function processVersion(
@@ -97,7 +96,7 @@ export async function processVersion(
       try {
         text = await deps.parse(claimed.pdf)
       } catch (err) {
-        return await fail(`could not parse the PDF: ${message(err)}`)
+        return await fail(`could not parse the PDF: ${errorMessage(err)}`)
       }
       if (normalize(text) === "") {
         return await fail("no text layer: scanned PDFs are not supported")
@@ -152,7 +151,7 @@ export async function processVersion(
     const reason =
       local.signal.reason instanceof DeadlinePassed
         ? local.signal.reason.message
-        : `internal error: ${message(err)}`
+        : `internal error: ${errorMessage(err)}`
     // If this write fails too, the lease expires and the sweeper takes over.
     return await fail(reason)
   } finally {

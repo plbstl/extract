@@ -1,3 +1,6 @@
+export const errorMessage = (err: unknown): string =>
+  err instanceof Error ? err.message : String(err)
+
 // node-redis emits "error" on every reconnect attempt, twice a second while Redis
 // is down, through every client sharing the connection. Each source logs a message
 // once until it changes, and `recovered` logs the end of the outage.
@@ -7,7 +10,7 @@ export function quietErrors(log: (line: string) => void) {
     error:
       (source: string) =>
       (err: unknown): void => {
-        const message = err instanceof Error ? err.message : String(err)
+        const message = errorMessage(err)
         if (last.get(source) === message) return
         last.set(source, message)
         log(`${source}: ${message}`)

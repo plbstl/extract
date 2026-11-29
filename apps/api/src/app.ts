@@ -3,7 +3,7 @@ import express, { type ErrorRequestHandler, type Request } from "express"
 import multer from "multer"
 import { z } from "zod"
 
-import { DOCUMENT_TYPES } from "@workspace/core"
+import { DOCUMENT_TYPES, errorMessage } from "@workspace/core"
 import type {
   ProgressResponse,
   RetryResponse,
@@ -84,7 +84,7 @@ const onError: ErrorRequestHandler = (err, _req, res, _next) => {
   } else if (err instanceof HttpError) {
     res.status(err.status).json({ error: err.code, message: err.message })
   } else if (isDatabaseUnavailable(err)) {
-    console.error("postgres:", err instanceof Error ? err.message : err)
+    console.error("postgres:", errorMessage(err))
     res.status(503).json({
       error: "database_unavailable",
       message: "The database is unavailable. Try again shortly.",
@@ -139,7 +139,7 @@ export function createApp(deps: {
           await within(checkTimeoutMs, check())
           return [name, "ok"] as const
         } catch (err) {
-          return [name, err instanceof Error ? err.message : "failed"] as const
+          return [name, errorMessage(err)] as const
         }
       })
     )

@@ -5,6 +5,7 @@ import { createClient } from "redis"
 import { loadEnv } from "#lib/env.ts"
 import { retryUntil } from "#lib/retry.ts"
 import {
+  errorMessage,
   EXTRACTION_QUEUE,
   quietErrors,
   type ExtractionJob,
@@ -63,7 +64,7 @@ const worker = new Worker<ExtractionJob>(
 worker.on("error", quiet.error("worker"))
 
 const stopSweeper = startSweeper(queue, 10_000, (err) =>
-  console.error("sweep:", err instanceof Error ? err.message : err)
+  console.error("sweep:", errorMessage(err))
 )
 
 console.log(
@@ -85,9 +86,7 @@ async function stop() {
   const releases = [...inFlight].map(([id, attempt]) =>
     retryUntil(() => releaseLease(id, attempt), {
       deadlineMs: RELEASE_DEADLINE_MS,
-    }).catch((err: unknown) =>
-      console.error("release:", err instanceof Error ? err.message : err)
-    )
+    }).catch((err: unknown) => console.error("release:", errorMessage(err)))
   )
   await Promise.race([
     Promise.allSettled([...releases, ...active]),

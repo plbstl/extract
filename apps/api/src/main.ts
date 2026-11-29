@@ -2,7 +2,12 @@ import { createNodeRedisClient, Queue } from "bullmq"
 import { createClient } from "redis"
 
 import { loadEnv } from "#lib/env.ts"
-import { EXTRACTION_QUEUE, extractionJob, quietErrors } from "@workspace/core"
+import {
+  errorMessage,
+  EXTRACTION_QUEUE,
+  extractionJob,
+  quietErrors,
+} from "@workspace/core"
 import { db } from "@workspace/db"
 import { createApp } from "./app.ts"
 
@@ -30,9 +35,7 @@ const app = createApp({
   enqueue: (versionId, attempt) => {
     queue
       .add(...extractionJob(versionId, attempt))
-      .catch((err: unknown) =>
-        console.error("enqueue:", err instanceof Error ? err.message : err)
-      )
+      .catch((err: unknown) => console.error("enqueue:", errorMessage(err)))
   },
 })
 const server = app.listen(env.PORT, () =>
