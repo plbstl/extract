@@ -262,6 +262,8 @@ export async function commitExtraction(
 
 type Executor = Pick<typeof db, "execute" | "raw">
 
+// Only a running record is closed: whoever fenced the worker out (the sweep, a
+// release, an upload) has already closed it with the real reason.
 async function finishAttempt(
   q: Executor,
   versionId: string,
@@ -275,7 +277,7 @@ async function finishAttempt(
       UPDATE extraction_attempts
       SET outcome = ${outcome}, error = ${textParam(error)}, finished_at = now(),
           response = COALESCE(${jsonParam(response)}, response)
-      WHERE version_id = ${versionId} AND attempt = ${attempt}`
+      WHERE version_id = ${versionId} AND attempt = ${attempt} AND outcome = 'running'`
       .affectedCount()
       .build()
   )

@@ -285,6 +285,8 @@ describe("fencing and leases", () => {
     )
     expect((await versionState(v1.id)).status).toBe("superseded")
     expect(await valuesOf(v1.id)).toHaveLength(0)
+    // The stale commit leaves the upload's reason in place.
+    expect((await attemptsOf(v1.id))[0]?.error).toBe("superseded by version 2")
   })
 
   it("rejects the commit of a worker whose lease was taken over", async () => {
@@ -296,6 +298,10 @@ describe("fencing and leases", () => {
     expect(second!.attempt).toBe(first!.attempt + 1)
     expect(await commitExtraction(v.id, first!.attempt, [], null)).toBe(false)
     expect((await versionState(v.id)).status).toBe("extracting")
+    expect(await attemptsOf(v.id)).toEqual([
+      { attempt: 1, outcome: "abandoned", error: "lease expired" },
+      { attempt: 2, outcome: "running", error: null },
+    ])
   })
 
   it("hands a version back on shutdown without counting a lost lease", async () => {
