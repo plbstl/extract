@@ -263,6 +263,20 @@ describe("processVersion", () => {
     expect(record).toEqual({ outcome: "failed", prompt: { sent: true } })
   })
 
+  it("reports a parse failure as discarded once a newer version took over", async () => {
+    const v1 = await newInvoice()
+    const v2pdf = pdf("invoice-001.v2")
+    const outcome = await processVersion(v1.id, {
+      ...deps(),
+      parse: async () => {
+        await addVersion(v1.documentId, { pdf: v2pdf, sha256: sha256(v2pdf) })
+        throw new Error("unreadable")
+      },
+    })
+    expect(outcome).toBe("discarded")
+    expect((await versionState(v1.id)).status).toBe("superseded")
+  })
+
   it("stores a fabricated quote as a gap, never the value", async () => {
     const v = await newInvoice()
     const extract = fake({

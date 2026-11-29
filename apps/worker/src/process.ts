@@ -64,6 +64,15 @@ export async function processVersion(
     return "skipped"
   }
 
+  // "discarded" when the fence no longer matches: someone else owns the version.
+  const fail = async (
+    reason: string,
+    response?: unknown
+  ): Promise<ProcessOutcome> =>
+    (await failAttempt(versionId, attempt, reason, response))
+      ? "failed"
+      : "discarded"
+
   const local = new AbortController()
   const signal = deps.shutdown
     ? AbortSignal.any([local.signal, deps.shutdown])
@@ -88,30 +97,17 @@ export async function processVersion(
       try {
         text = await deps.parse(claimed.pdf)
       } catch (err) {
-        await failAttempt(
-          versionId,
-          attempt,
-          `could not parse the PDF: ${message(err)}`
-        )
-        return "failed"
+        return await fail(`could not parse the PDF: ${message(err)}`)
       }
       if (normalize(text) === "") {
-        await failAttempt(
-          versionId,
-          attempt,
-          "no text layer: scanned PDFs are not supported"
-        )
-        return "failed"
+        return await fail("no text layer: scanned PDFs are not supported")
       }
       // Checked before the text is stored, so a failed giant never bloats the
       // detail response the UI polls.
       if (text.length > MAX_TEXT_CHARS) {
-        await failAttempt(
-          versionId,
-          attempt,
+        return await fail(
           `the text is too long: ${text.length.toLocaleString("en-US")} characters, the limit is ${MAX_TEXT_CHARS.toLocaleString("en-US")}`
         )
-        return "failed"
       }
       await saveText(versionId, attempt, text, sha256(normalize(text)))
     }
@@ -121,13 +117,7 @@ export async function processVersion(
     if (!call.ok) {
       // A deadline, a lost lease or SIGTERM: the catch below decides.
       signal.throwIfAborted()
-      const failed = await failAttempt(
-        versionId,
-        attempt,
-        call.error,
-        call.response
-      )
-      return failed ? "failed" : "discarded"
+      return await fail(call.error, call.response)
     }
 
     const fields = call.fields
@@ -162,9 +152,7 @@ export async function processVersion(
         ? local.signal.reason.message
         : `internal error: ${message(err)}`
     // If this write fails too, the lease expires and the sweeper takes over.
-    return (await failAttempt(versionId, attempt, reason))
-      ? "failed"
-      : "discarded"
+    return await fail(reason)
   } finally {
     clearInterval(beat)
     clearTimeout(deadline)
