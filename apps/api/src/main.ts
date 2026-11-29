@@ -5,6 +5,7 @@ import { loadEnv } from "#lib/env.ts"
 import {
   EXTRACTION_JOB_OPTIONS,
   EXTRACTION_QUEUE,
+  quietErrors,
   extractionJobId,
   type ExtractionJob,
 } from "@workspace/core"
@@ -14,13 +15,15 @@ import { createApp } from "./app.ts"
 const env = loadEnv()
 
 const redis = createClient({ url: env.REDIS_URL })
-redis.on("error", (err) => console.error("redis:", err.message))
+const quiet = quietErrors((line) => console.error(line))
+redis.on("error", quiet.error("redis"))
+redis.on("ready", () => quiet.recovered("redis"))
 await redis.connect()
 
 const queue = new Queue(EXTRACTION_QUEUE, {
   connection: createNodeRedisClient(redis),
 })
-queue.on("error", (err) => console.error("queue:", err.message))
+queue.on("error", quiet.error("queue"))
 
 const app = createApp({
   checks: {

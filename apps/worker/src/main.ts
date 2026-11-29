@@ -3,7 +3,11 @@ import { createClient } from "redis"
 
 import { loadEnv } from "#lib/env.ts"
 import { retryUntil } from "#lib/retry.ts"
-import { EXTRACTION_QUEUE, type ExtractionJob } from "@workspace/core"
+import {
+  EXTRACTION_QUEUE,
+  quietErrors,
+  type ExtractionJob,
+} from "@workspace/core"
 import { db, releaseLease } from "@workspace/db"
 import { claudeExtractor } from "./extract.ts"
 import { parsePdf } from "./parse.ts"
@@ -13,7 +17,9 @@ import { startSweeper } from "./sweeper.ts"
 const env = loadEnv()
 
 const redis = createClient({ url: env.REDIS_URL })
-redis.on("error", (err) => console.error("redis:", err.message))
+const quiet = quietErrors((line) => console.error(line))
+redis.on("error", quiet.error("redis"))
+redis.on("ready", () => quiet.recovered("redis"))
 await redis.connect()
 
 const shutdown = new AbortController()
@@ -32,7 +38,7 @@ const deps = {
 const queue = new Queue(EXTRACTION_QUEUE, {
   connection: createNodeRedisClient(redis),
 })
-queue.on("error", (err) => console.error("queue:", err.message))
+queue.on("error", quiet.error("queue"))
 
 const worker = new Worker<ExtractionJob>(
   EXTRACTION_QUEUE,
@@ -45,7 +51,7 @@ const worker = new Worker<ExtractionJob>(
 )
 // After a FLUSHALL, finishing a job whose keys vanished errors here; the
 // result is already in Postgres, so this is only logged.
-worker.on("error", (err) => console.error("worker:", err.message))
+worker.on("error", quiet.error("worker"))
 
 const stopSweeper = startSweeper(queue, 10_000, (err) =>
   console.error("sweep:", err instanceof Error ? err.message : err)
