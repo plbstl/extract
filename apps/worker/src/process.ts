@@ -3,6 +3,7 @@ import { createHash } from "node:crypto"
 import {
   EXPECTED_FIELDS,
   gapReason,
+  MAX_TEXT_CHARS,
   normalize,
   validateField,
 } from "@workspace/core"
@@ -83,6 +84,16 @@ export async function processVersion(
           versionId,
           attempt,
           "no text layer: scanned PDFs are not supported"
+        )
+        return "failed"
+      }
+      // Checked before the text is stored, so a failed giant never bloats the
+      // detail response the UI polls.
+      if (text.length > MAX_TEXT_CHARS) {
+        await failAttempt(
+          versionId,
+          attempt,
+          `the text is too long: ${text.length.toLocaleString("en-US")} characters, the limit is ${MAX_TEXT_CHARS.toLocaleString("en-US")}`
         )
         return "failed"
       }

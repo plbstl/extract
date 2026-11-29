@@ -9,6 +9,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest"
 
 import {
   extractionJobId,
+  MAX_TEXT_CHARS,
   type ExtractionJob,
   type ModelField,
 } from "@workspace/core"
@@ -192,6 +193,22 @@ describe("processVersion", () => {
     ])
     expect(outcomes.toSorted()).toEqual(["extracted", "skipped"])
     expect(await valuesOf(v.id)).toHaveLength(5)
+  })
+
+  it("fails a version whose text is over the limit without calling the model", async () => {
+    const v = await newInvoice()
+    let called = false
+    const outcome = await processVersion(v.id, {
+      model: "fake",
+      extract: async (...args) => {
+        called = true
+        return fake()(...args)
+      },
+      parse: async () => "x".repeat(MAX_TEXT_CHARS + 1),
+    })
+    expect(outcome).toBe("failed")
+    expect(called).toBe(false)
+    expect((await versionState(v.id)).error).toMatch(/^the text is too long/)
   })
 
   it("stores a fabricated quote as a gap, never the value", async () => {

@@ -19,6 +19,7 @@ Each rule's reasons and edge cases live in [docs/architecture.md](../../../docs/
 ## Evidence
 
 - `text` and `text_sha256` are written once per version, in the fenced statement after the claim. Validation and highlighting read that version's own text.
+- A text over `MAX_TEXT_CHARS` fails the attempt before the model call and is never stored.
 - Checks run in order: `not_stated`, `no_quote`, `invalid_format`, `quote_not_found`, `value_not_in_quote`. The first failure stores a gap: `value` and `quote` null, `gap_reason` set.
 - One `normalize` (NFKC, typographic folding, whitespace collapse, case kept) serves validation, `locate` and carry-over.
 - Dates: only components chrono-node knows, compared as `Temporal.PlainDate`, US month-first for numeric dates.

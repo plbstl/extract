@@ -147,6 +147,7 @@ reviews              id (identity), value_id → extracted_values, action, value
 - **Timeouts:** `timeout: 90_000` and `maxRetries: 2`. The SDK's default timeout is at least 10 minutes and timeouts are retried, so under a heartbeat lease a hung call would hold a version in `extracting` for half an hour. A 5-minute deadline per attempt stops the heartbeat and fails the attempt.
 - **Failures:** a `stop_reason` of `refusal` or `max_tokens`, or a null `parsed_output`, fails the attempt with that reason. Every attempt stores its prompt and raw response, successful or not.
 - **Missing `ANTHROPIC_API_KEY`:** the worker still starts, and each attempt fails at once with "ANTHROPIC_API_KEY is not set". The documents are visibly retryable instead of sitting in `queued`. An empty or blank value counts as missing: compose passes `${ANTHROPIC_API_KEY:-}`, so an absent key arrives as `""`.
+- **Text limit:** a parsed text over `MAX_TEXT_CHARS` (200,000 characters, about 50k tokens) fails the attempt before the call, and the text isn't stored. The fixtures are near 1,000 characters, but the 10 MB upload limit admits millions, and every attempt would bill the whole text with no auth in front of it.
 
 ### Evidence validation
 
