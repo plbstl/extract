@@ -207,7 +207,7 @@ The `extraction-invariants` skill summarizes these and links back here.
 
 ## 5. API
 
-The paths match the brief, at the API root. The web app calls `/api/*`, and the Vite dev proxy and nginx strip the prefix. Route params and bodies are validated with zod, so a malformed id is a `400`, never a `500`, and an unknown one is a `404`.
+The paths match the brief, at the API root. The web app calls `/api/*`, and the Vite dev proxy and nginx strip the prefix. Route params and bodies are validated with zod, so a malformed id is a `400`, never a `500`, and an unknown one is a `404`. While Postgres is unreachable every data route answers `503 database_unavailable`.
 
 | Route                                 | Notes                                                                                                                                                                                                                                                                                                                        |
 | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

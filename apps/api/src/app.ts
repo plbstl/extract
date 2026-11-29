@@ -10,6 +10,7 @@ import {
   addVersion,
   createDocument,
   getDocumentView,
+  isDatabaseUnavailable,
   listDocuments,
   retryCurrent,
   type VersionRef,
@@ -77,6 +78,12 @@ const onError: ErrorRequestHandler = (err, _req, res, _next) => {
     res.status(400).json({ error: "invalid_request", issues: err.issues })
   } else if (err instanceof HttpError) {
     res.status(err.status).json({ error: err.code, message: err.message })
+  } else if (isDatabaseUnavailable(err)) {
+    console.error("postgres:", err instanceof Error ? err.message : err)
+    res.status(503).json({
+      error: "database_unavailable",
+      message: "The database is unavailable. Try again shortly.",
+    })
   } else if (err instanceof multer.MulterError) {
     const tooLarge = err.code === "LIMIT_FILE_SIZE"
     res.status(tooLarge ? 413 : 400).json({
