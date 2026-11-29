@@ -109,7 +109,9 @@ export async function processVersion(
           `the text is too long: ${text.length.toLocaleString("en-US")} characters, the limit is ${MAX_TEXT_CHARS.toLocaleString("en-US")}`
         )
       }
-      await saveText(versionId, attempt, text, sha256(normalize(text)))
+      // Fenced: a version taken over meanwhile isn't worth a model call.
+      if (!(await saveText(versionId, attempt, text, sha256(normalize(text)))))
+        return "discarded"
     }
 
     const call = await deps.extract(claimed.documentType, text, signal)

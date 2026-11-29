@@ -277,6 +277,25 @@ describe("processVersion", () => {
     expect((await versionState(v1.id)).status).toBe("superseded")
   })
 
+  it("skips the model call when a newer version takes over during the parse", async () => {
+    const v1 = await newInvoice()
+    const v2pdf = pdf("invoice-001.v2")
+    let called = false
+    const outcome = await processVersion(v1.id, {
+      model: "fake",
+      extract: async (...args) => {
+        called = true
+        return fake()(...args)
+      },
+      parse: async (bytes) => {
+        await addVersion(v1.documentId, { pdf: v2pdf, sha256: sha256(v2pdf) })
+        return parsePdf(bytes)
+      },
+    })
+    expect(outcome).toBe("discarded")
+    expect(called).toBe(false)
+  })
+
   it("stores a fabricated quote as a gap, never the value", async () => {
     const v = await newInvoice()
     const extract = fake({
