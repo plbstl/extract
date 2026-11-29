@@ -2,13 +2,7 @@ import { createNodeRedisClient, Queue } from "bullmq"
 import { createClient } from "redis"
 
 import { loadEnv } from "#lib/env.ts"
-import {
-  EXTRACTION_JOB_OPTIONS,
-  EXTRACTION_QUEUE,
-  quietErrors,
-  extractionJobId,
-  type ExtractionJob,
-} from "@workspace/core"
+import { EXTRACTION_QUEUE, extractionJob, quietErrors } from "@workspace/core"
 import { db } from "@workspace/db"
 import { createApp } from "./app.ts"
 
@@ -34,12 +28,8 @@ const app = createApp({
   },
   // Not awaited: the version is committed, and if this add is lost the worker's sweep re-adds it.
   enqueue: (versionId, attempt) => {
-    const job: ExtractionJob = { versionId }
     queue
-      .add("extract", job, {
-        ...EXTRACTION_JOB_OPTIONS,
-        jobId: extractionJobId(versionId, attempt),
-      })
+      .add(...extractionJob(versionId, attempt))
       .catch((err: unknown) =>
         console.error("enqueue:", err instanceof Error ? err.message : err)
       )

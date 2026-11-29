@@ -1,19 +1,7 @@
 import type { Queue } from "bullmq"
 
-import {
-  EXTRACTION_JOB_OPTIONS,
-  extractionJobId,
-  type ExtractionJob,
-} from "@workspace/core"
+import { extractionJob } from "@workspace/core"
 import { sweep } from "@workspace/db"
-
-async function enqueue(queue: Queue, versionId: string, attempt: number) {
-  const job: ExtractionJob = { versionId }
-  await queue.add("extract", job, {
-    ...EXTRACTION_JOB_OPTIONS,
-    jobId: extractionJobId(versionId, attempt),
-  })
-}
 
 // The sweeper is the outbox relay and the only liveness mechanism: queued rows
 // in Postgres are the pending messages, whatever Redis remembers.
@@ -21,7 +9,7 @@ export async function sweepOnce(queue: Queue) {
   const result = await sweep()
   await Promise.all(
     result.queued.map(({ versionId, attempt }) =>
-      enqueue(queue, versionId, attempt)
+      queue.add(...extractionJob(versionId, attempt))
     )
   )
   return result

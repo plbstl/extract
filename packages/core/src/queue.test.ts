@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { extractionJobId } from "./queue.ts"
+import { extractionJob, extractionJobId } from "./queue.ts"
 
 describe("extractionJobId", () => {
   it("names the claim the job will trigger", () => {
@@ -22,5 +22,20 @@ describe("extractionJobId", () => {
   it("rejects ids BullMQ cannot store", () => {
     expect(() => extractionJobId("a:b", 0)).toThrow(/cannot contain/)
     expect(() => extractionJobId("v-1", -1)).toThrow(/non-negative integer/)
+  })
+})
+
+describe("extractionJob", () => {
+  it("carries only the version id, under the id of the claim it triggers", () => {
+    expect(extractionJob("v-1", 2)).toEqual([
+      "extract",
+      { versionId: "v-1" },
+      {
+        attempts: 1,
+        removeOnComplete: true,
+        removeOnFail: true,
+        jobId: "v-1.3",
+      },
+    ])
   })
 })

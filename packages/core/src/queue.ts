@@ -19,8 +19,18 @@ export function extractionJobId(versionId: string, attempt: number): string {
 // Retry policy belongs to Postgres. BullMQ also ignores an add whose jobId it
 // still holds, so a kept job (one that threw before its claim, say) would block
 // the sweeper's re-add of the same id.
-export const EXTRACTION_JOB_OPTIONS = {
+const EXTRACTION_JOB_OPTIONS = {
   attempts: 1,
   removeOnComplete: true,
   removeOnFail: true,
 } as const
+
+// The arguments of `queue.add`, so the API and the sweeper enqueue alike.
+export function extractionJob(versionId: string, attempt: number) {
+  const data: ExtractionJob = { versionId }
+  return [
+    "extract",
+    data,
+    { ...EXTRACTION_JOB_OPTIONS, jobId: extractionJobId(versionId, attempt) },
+  ] as const
+}
