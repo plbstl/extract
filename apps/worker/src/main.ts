@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from "node:timers/promises"
 import { createNodeRedisClient, Queue, Worker } from "bullmq"
 import { createClient } from "redis"
 
@@ -11,7 +12,7 @@ import {
 import { db, releaseLease } from "@workspace/db"
 import { claudeExtractor } from "./extract.ts"
 import { parsePdf } from "./parse.ts"
-import { processVersion } from "./process.ts"
+import { processVersion, RELEASE_DEADLINE_MS } from "./process.ts"
 import { startSweeper } from "./sweeper.ts"
 
 const env = loadEnv()
@@ -40,12 +41,20 @@ const queue = new Queue(EXTRACTION_QUEUE, {
 })
 queue.on("error", quiet.error("queue"))
 
+// Shutdown waits on these: a job whose claim raced SIGTERM releases its own lease.
+const active = new Set<Promise<unknown>>()
 const worker = new Worker<ExtractionJob>(
   EXTRACTION_QUEUE,
   async (job) => {
-    const outcome = await processVersion(job.data.versionId, deps)
-    console.log(`${job.id}: ${outcome}`)
-    return outcome
+    const run = processVersion(job.data.versionId, deps)
+    active.add(run)
+    try {
+      const outcome = await run
+      console.log(`${job.id}: ${outcome}`)
+      return outcome
+    } finally {
+      active.delete(run)
+    }
   },
   { connection: createNodeRedisClient(redis), concurrency: 4 }
 )
@@ -65,23 +74,25 @@ let stopping = false
 async function stop() {
   if (stopping) return
   stopping = true
+  // Stop fetching before the aborts free concurrency slots for new jobs.
+  worker.pause(true).catch(quiet.error("worker"))
   stopSweeper()
   shutdown.abort()
   // Hand in-flight versions back now instead of waiting out their leases.
   // `docker compose restart` stops Postgres at the same moment, so keep trying
   // while it comes back, inside compose's 10 s stop grace period. A release that
   // never lands costs a lost lease and a 30 s wait, nothing more.
-  const releases = await Promise.allSettled(
-    [...inFlight].map(([id, attempt]) =>
-      retryUntil(() => releaseLease(id, attempt), { deadlineMs: 8_000 })
+  const releases = [...inFlight].map(([id, attempt]) =>
+    retryUntil(() => releaseLease(id, attempt), {
+      deadlineMs: RELEASE_DEADLINE_MS,
+    }).catch((err: unknown) =>
+      console.error("release:", err instanceof Error ? err.message : err)
     )
   )
-  for (const r of releases)
-    if (r.status === "rejected")
-      console.error(
-        "release:",
-        r.reason instanceof Error ? r.reason.message : r.reason
-      )
+  await Promise.race([
+    Promise.allSettled([...releases, ...active]),
+    sleep(RELEASE_DEADLINE_MS),
+  ])
   await Promise.allSettled([worker.close(true), queue.close()])
   await Promise.allSettled([redis.close(), db.close()])
   process.exit(0)

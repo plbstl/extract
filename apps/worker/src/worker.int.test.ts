@@ -196,6 +196,20 @@ describe("processVersion", () => {
     expect(await valuesOf(v.id)).toHaveLength(5)
   })
 
+  it("leaves a version queued when its job arrives after SIGTERM", async () => {
+    const v = await newInvoice()
+    const shutdown = new AbortController()
+    shutdown.abort()
+    expect(
+      await processVersion(v.id, { ...deps(), shutdown: shutdown.signal })
+    ).toBe("skipped")
+    expect(await versionState(v.id)).toMatchObject({
+      status: "queued",
+      attempt: 0,
+    })
+    expect(await attemptsOf(v.id)).toEqual([])
+  })
+
   it("fails a version whose text is over the limit without calling the model", async () => {
     const v = await newInvoice()
     let called = false

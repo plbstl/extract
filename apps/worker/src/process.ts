@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto"
 
+import { retryUntil } from "#lib/retry.ts"
 import {
   EXPECTED_FIELDS,
   gapReason,
@@ -13,6 +14,7 @@ import {
   failAttempt,
   heartbeat,
   recordPrompt,
+  releaseLease,
   saveText,
   type ExtractedValueInput,
 } from "@workspace/db"
@@ -30,6 +32,9 @@ export type ProcessDeps = {
   deadlineMs?: number
 }
 
+// Inside compose's 10 s stop grace period, while Postgres may be restarting too.
+export const RELEASE_DEADLINE_MS = 8_000
+
 export type ProcessOutcome = "skipped" | "extracted" | "failed" | "discarded"
 
 class LeaseLost extends Error {}
@@ -43,10 +48,21 @@ export async function processVersion(
   versionId: string,
   deps: ProcessDeps
 ): Promise<ProcessOutcome> {
+  // A job fetched after SIGTERM stays queued for the next worker.
+  if (deps.shutdown?.aborted) return "skipped"
   const claimed = await claim(versionId, deps.model)
   // Stale job: done, superseded, or claimed elsewhere.
   if (!claimed) return "skipped"
   const { attempt } = claimed
+  // SIGTERM landed while the claim was in flight, after the shutdown handler
+  // listed the leases to release, so this one is handed back here.
+  // A release that never lands costs a lost lease, as a crash would.
+  if (deps.shutdown?.aborted) {
+    await retryUntil(() => releaseLease(versionId, attempt), {
+      deadlineMs: RELEASE_DEADLINE_MS,
+    }).catch(() => false)
+    return "skipped"
+  }
 
   const local = new AbortController()
   const signal = deps.shutdown
