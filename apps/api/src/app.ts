@@ -180,12 +180,9 @@ export function createApp(deps: {
         sha256: sha256(file.buffer),
       })
       if (!result) throw new HttpError(404, "not_found", "No such document.")
-      if (result.duplicate) {
-        res.status(200).json(uploaded(result.version, true))
-        return
-      }
-      res.status(202).json(uploaded(result.version, false))
-      enqueue(result.version.id, result.version.attempt)
+      const { duplicate, version } = result
+      res.status(duplicate ? 200 : 202).json(uploaded(version, duplicate))
+      if (!duplicate) enqueue(version.id, version.attempt)
     }
   )
 

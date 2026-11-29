@@ -86,9 +86,7 @@ export async function seedDocument(
   })
 }
 
-export type AddVersionResult =
-  | { duplicate: false; version: VersionRef }
-  | { duplicate: true; version: VersionRef }
+export type AddVersionResult = { duplicate: boolean; version: VersionRef }
 
 // Uploads serialize on the document row, so version numbers and supersession
 // can't race, and a review can't land on the old version once this commits.
@@ -148,10 +146,10 @@ export async function addVersion(
   })
 }
 
-export type RetryResult =
-  | { result: "queued"; version: VersionRef }
-  | { result: "noop"; version: VersionRef }
-  | { result: "conflict"; version: VersionRef }
+export type RetryResult = {
+  result: "queued" | "noop" | "conflict"
+  version: VersionRef
+}
 
 // Serializes with uploads on the document row, like a review. The version row
 // lock alone doesn't: an upload leaves a failed version untouched, so a retry
