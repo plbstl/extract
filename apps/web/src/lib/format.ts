@@ -11,6 +11,10 @@ export const DOCUMENT_TYPE_LABELS: Record<DocumentType, string> = {
   market_report: "Market report",
 }
 
+// The web can't import core's runtime guard, so the label map stands in for the list.
+export const isDocumentType = (value: string): value is DocumentType =>
+  Object.hasOwn(DOCUMENT_TYPE_LABELS, value)
+
 export const fieldLabel = (field: string) =>
   field
     .replaceAll("_", " ")

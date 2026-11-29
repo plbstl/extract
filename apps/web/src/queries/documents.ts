@@ -5,6 +5,7 @@ import {
 } from "@tanstack/react-query"
 import type {
   DocumentSummary,
+  DocumentType,
   DocumentView,
   RetryResponse,
   ReviewInput,
@@ -61,7 +62,7 @@ export const versionQuery = (id: string, number: number) =>
 export function useUpload() {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: (input: { type: string; file: File }) => {
+    mutationFn: (input: { type: DocumentType; file: File }) => {
       const form = new FormData()
       form.set("type", input.type)
       form.set("file", input.file)

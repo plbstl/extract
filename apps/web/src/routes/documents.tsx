@@ -26,15 +26,16 @@ import { Skeleton } from "@workspace/ui/components/skeleton"
 import {
   DOCUMENT_TYPE_LABELS,
   isActive,
+  isDocumentType,
   VERSION_STATUS_LABELS,
 } from "@/lib/format.ts"
 import { documentsQuery, useUpload } from "@/queries/documents.ts"
-import type { DocumentSummary } from "@workspace/core/api"
+import type { DocumentSummary, DocumentType } from "@workspace/core/api"
 
 function UploadForm() {
   const upload = useUpload()
   const navigate = useNavigate()
-  const [type, setType] = useState("invoice")
+  const [type, setType] = useState<DocumentType>("invoice")
   const [file, setFile] = useState<File | null>(null)
   return (
     <Card>
@@ -62,7 +63,9 @@ function UploadForm() {
             <NativeSelect
               id="type"
               value={type}
-              onChange={(e) => setType(e.target.value)}
+              onChange={(e) => {
+                if (isDocumentType(e.target.value)) setType(e.target.value)
+              }}
             >
               {Object.entries(DOCUMENT_TYPE_LABELS).map(([value, label]) => (
                 <NativeSelectOption key={value} value={value}>
