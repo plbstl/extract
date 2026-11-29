@@ -32,7 +32,7 @@ const upload = multer({
 
 // Manifest ids (doc-invoice-001) and UUIDs; anything else is a 400, never a 500.
 const idParam = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/)
-const documentParams = z.object({ id: idParam })
+const idParams = z.object({ id: idParam })
 const versionParams = z.object({
   id: idParam,
   number: z.coerce.number().int().positive(),
@@ -171,7 +171,7 @@ export function createApp(deps: {
     "/documents/:id/versions",
     upload.single("file"),
     async (req, res) => {
-      const { id } = documentParams.parse(req.params)
+      const { id } = idParams.parse(req.params)
       const file = pdfOf(req)
       const result = await addVersion(id, {
         pdf: file.buffer,
@@ -185,7 +185,7 @@ export function createApp(deps: {
   )
 
   app.get("/documents/:id", async (req, res) => {
-    const { id } = documentParams.parse(req.params)
+    const { id } = idParams.parse(req.params)
     const view = await getDocumentView(id)
     if (!view) throw new HttpError(404, "not_found", "No such document.")
     res.json(view)
@@ -200,7 +200,7 @@ export function createApp(deps: {
   })
 
   app.get("/documents/:id/progress", async (req, res) => {
-    const { id } = documentParams.parse(req.params)
+    const { id } = idParams.parse(req.params)
     const view = await getDocumentView(id)
     if (!view) throw new HttpError(404, "not_found", "No such document.")
     res.json({
@@ -211,7 +211,7 @@ export function createApp(deps: {
   })
 
   app.post("/documents/:id/retry", async (req, res) => {
-    const { id } = documentParams.parse(req.params)
+    const { id } = idParams.parse(req.params)
     const retry = await retryCurrent(id)
     if (!retry) throw new HttpError(404, "not_found", "No such document.")
     if (retry.result === "conflict") {
@@ -230,7 +230,7 @@ export function createApp(deps: {
   })
 
   app.post("/values/:id/review", async (req, res) => {
-    const { id } = documentParams.parse(req.params)
+    const { id } = idParams.parse(req.params)
     const body = reviewBody.parse(req.body)
     const review = await addReview(id, body)
     if (review.result === "not_found")
