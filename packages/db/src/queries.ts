@@ -289,8 +289,8 @@ export const getDocumentView = (
   })
 
 export type ReviewResult =
-  | { result: "created"; documentId: string }
-  | { result: "unchanged"; documentId: string }
+  | { result: "created"; documentId: string; number: number }
+  | { result: "unchanged"; documentId: string; number: number }
   | { result: "not_found" }
   | { result: "not_current" }
   | { result: "invalid_value"; type: FieldType }
@@ -360,7 +360,11 @@ export async function addReview(
         last.value === value &&
         last.note === note
       ) {
-        return { result: "unchanged", documentId: row.document_id }
+        return {
+          result: "unchanged",
+          documentId: row.document_id,
+          number: row.number,
+        }
       }
     }
     await tx.execute(
@@ -370,6 +374,10 @@ export async function addReview(
         .affectedCount()
         .build()
     )
-    return { result: "created", documentId: row.document_id }
+    return {
+      result: "created",
+      documentId: row.document_id,
+      number: row.number,
+    }
   })
 }

@@ -4,7 +4,12 @@ import multer from "multer"
 import { z } from "zod"
 
 import { DOCUMENT_TYPES } from "@workspace/core"
-import type { UploadResult } from "@workspace/core/api"
+import type {
+  ProgressResponse,
+  RetryResponse,
+  ReviewResponse,
+  UploadResult,
+} from "@workspace/core/api"
 import {
   addReview,
   addVersion,
@@ -207,7 +212,7 @@ export function createApp(deps: {
       version: view.version.number,
       status: view.version.status,
       ...view.progress,
-    })
+    } satisfies ProgressResponse)
   })
 
   app.post("/documents/:id/retry", async (req, res) => {
@@ -221,9 +226,10 @@ export function createApp(deps: {
         `Version ${retry.version.number} is ${retry.version.status}; only a failed version can be retried.`
       )
     }
-    res
-      .status(202)
-      .json({ version: retry.version.number, status: retry.version.status })
+    res.status(202).json({
+      version: retry.version.number,
+      status: retry.version.status,
+    } satisfies RetryResponse)
     if (retry.result === "queued")
       enqueue(retry.version.id, retry.version.attempt)
   })
@@ -248,11 +254,14 @@ export function createApp(deps: {
         `The corrected value is not a valid ${review.type}.`
       )
     }
-    const view = await getDocumentView(review.documentId)
-    res.status(review.result === "created" ? 201 : 200).json({
-      value: view?.values.find((v) => v.id === id) ?? null,
-      progress: view?.progress ?? null,
-    })
+    // The reviewed version, not the current one: an upload may have landed since.
+    const view = await getDocumentView(review.documentId, review.number)
+    const value = view?.values.find((v) => v.id === id)
+    if (!view || !value)
+      throw new Error(`reviewed value ${id} is missing from its version`)
+    res
+      .status(review.result === "created" ? 201 : 200)
+      .json({ value, progress: view.progress } satisfies ReviewResponse)
   })
 
   app.use(onError)

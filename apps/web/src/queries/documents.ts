@@ -6,7 +6,9 @@ import {
 import type {
   DocumentSummary,
   DocumentView,
+  RetryResponse,
   ReviewInput,
+  ReviewResponse,
   ReviewStatus,
   UploadResult,
   ValueView,
@@ -88,7 +90,7 @@ export function useRetry(id: string) {
   const client = useQueryClient()
   return useMutation({
     mutationFn: () =>
-      api<unknown>(`/documents/${encodeURIComponent(id)}/retry`, {
+      api<RetryResponse>(`/documents/${encodeURIComponent(id)}/retry`, {
         method: "POST",
       }),
     onSettled: () => client.invalidateQueries({ queryKey: documentKeys.all }),
@@ -144,7 +146,7 @@ export function useReview(
   const key = documentKeys.detail(documentId)
   return useMutation({
     mutationFn: ({ valueId, input }: { valueId: string; input: ReviewInput }) =>
-      postJson<{ value: ValueView }>(
+      postJson<ReviewResponse>(
         `/values/${encodeURIComponent(valueId)}/review`,
         input
       ),

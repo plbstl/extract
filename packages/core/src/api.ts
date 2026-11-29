@@ -76,6 +76,16 @@ export type DocumentView = {
   progress: Progress
 }
 
+export type ProgressResponse = Progress & {
+  version: number
+  status: VersionStatusView
+}
+
+export type RetryResponse = { version: number; status: VersionStatusView }
+
+// The reviewed value as it now reads, on the version the review landed on.
+export type ReviewResponse = { value: ValueView; progress: Progress }
+
 export type UploadResult = {
   duplicate: boolean
   documentId: string
