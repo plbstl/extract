@@ -118,11 +118,11 @@ export async function processVersion(
 
     const call = await deps.extract(claimed.documentType, text, signal)
     await recordPrompt(versionId, attempt, call.prompt)
-    if (call.error !== null || call.fields === null) {
+    if (!call.ok) {
       const failed = await failAttempt(
         versionId,
         attempt,
-        call.error ?? "no output",
+        call.error,
         call.response
       )
       return failed ? "failed" : "discarded"

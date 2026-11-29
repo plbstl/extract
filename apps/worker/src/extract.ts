@@ -8,12 +8,10 @@ import {
   type ModelField,
 } from "@workspace/core"
 
-type ExtractionCall = {
-  prompt: unknown
-  response: unknown
-  fields: Record<string, ModelField> | null
-  error: string | null
-}
+type ExtractionCall = { prompt: unknown; response: unknown } & (
+  | { ok: true; fields: Record<string, ModelField> }
+  | { ok: false; error: string }
+)
 
 export type Extractor = (
   type: DocumentType,
@@ -45,16 +43,16 @@ export function claudeExtractor(options: {
       return {
         prompt,
         response: null,
-        fields: null,
+        ok: false,
         error: "ANTHROPIC_API_KEY is not set",
       }
     }
     try {
       const response = await client.messages.parse(request, { signal })
-      const fail = (error: string) => ({
+      const fail = (error: string): ExtractionCall => ({
         prompt,
         response,
-        fields: null,
+        ok: false,
         error,
       })
       if (response.stop_reason === "refusal")
@@ -63,14 +61,14 @@ export function claudeExtractor(options: {
         return fail("the response hit max_tokens")
       if (!response.parsed_output)
         return fail("the response did not match the output schema")
-      return { prompt, response, fields: response.parsed_output, error: null }
+      return { prompt, response, ok: true, fields: response.parsed_output }
     } catch (err) {
       if (signal.aborted) throw err
       if (err instanceof APIError) {
         return {
           prompt,
           response: null,
-          fields: null,
+          ok: false,
           error:
             `Anthropic API error ${err.status ?? ""}: ${err.message}`.trim(),
         }

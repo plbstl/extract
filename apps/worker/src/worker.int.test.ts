@@ -74,7 +74,7 @@ const fake =
       ...(text.includes("INVOICE (REVISED)") ? INVOICE_V2 : INVOICE_V1),
       ...overrides,
     },
-    error: null,
+    ok: true,
   })
 const deps = (extract: Extractor = fake()) => ({
   model: "fake",
@@ -380,7 +380,7 @@ describe("the queue", () => {
         ? {
             prompt: {},
             response: null,
-            fields: null,
+            ok: false,
             error: "Anthropic API error 529: overloaded",
           }
         : fake()(type, text, signal)
