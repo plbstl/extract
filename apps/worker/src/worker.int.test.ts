@@ -276,6 +276,10 @@ describe("fencing and leases", () => {
     const claimed = await claim(v1.id, "fake")
     const v2pdf = pdf("invoice-001.v2")
     await addVersion(v1.documentId, { pdf: v2pdf, sha256: sha256(v2pdf) })
+    // Closed by the upload, even if this worker never comes back.
+    expect(await attemptsOf(v1.id)).toEqual([
+      { attempt: 1, outcome: "discarded", error: "superseded by version 2" },
+    ])
     expect(await commitExtraction(v1.id, claimed!.attempt, [], null)).toBe(
       false
     )

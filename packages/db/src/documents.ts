@@ -111,17 +111,28 @@ export async function addVersion(
     if (current && current.sha256 === input.sha256) {
       return { duplicate: true, version: toRef(current) }
     }
+    const number = (current?.number ?? 0) + 1
+    // A superseded version's running attempt is closed here: its worker may be
+    // gone, and the sweep only looks at versions still `extracting`.
     await tx.execute(
       tx.raw.sql`
-        UPDATE versions SET status = 'superseded', lease_until = NULL
-        WHERE document_id = ${documentId} AND status IN ('queued', 'extracting')`
+        WITH superseded AS (
+          UPDATE versions SET status = 'superseded', lease_until = NULL
+          WHERE document_id = ${documentId} AND status IN ('queued', 'extracting')
+          RETURNING id, attempt
+        )
+        UPDATE extraction_attempts a
+        SET outcome = 'discarded', error = ${`superseded by version ${number}`},
+            finished_at = now()
+        FROM superseded s
+        WHERE a.version_id = s.id AND a.attempt = s.attempt AND a.outcome = 'running'`
         .affectedCount()
         .build()
     )
     const [version] = await tx.query(
       tx.raw.sql`
         INSERT INTO versions (document_id, number, status, pdf, sha256)
-        VALUES (${documentId}, ${(current?.number ?? 0) + 1}, 'queued',
+        VALUES (${documentId}, ${number}, 'queued',
                 ${input.pdf}, ${input.sha256})
         RETURNING id, document_id, number, status, attempt`
         .returnsRow(versionRow)

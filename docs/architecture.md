@@ -47,7 +47,7 @@ Where code lives:
 | `extracting`           | `queued`     | sweeper, or worker on SIGTERM | The lease expired with fewer than 3 lost leases, or the worker released it on shutdown.                                    |
 | `extracting`           | `failed`     | sweeper                       | Third lost lease: "worker lost this version 3 times".                                                                      |
 | `failed`               | `queued`     | API                           | `POST /documents/:id/retry` on the current version. Resets the lost-lease count.                                           |
-| `queued`, `extracting` | `superseded` | API                           | A newer version of the same document is uploaded.                                                                          |
+| `queued`, `extracting` | `superseded` | API                           | A newer version of the same document is uploaded. A running attempt record is closed as `discarded`.                       |
 
 `extracted` and `superseded` are terminal. A document's status is its current version's status, so a document only ever shows the brief's four statuses. `superseded` appears only in version history.
 
