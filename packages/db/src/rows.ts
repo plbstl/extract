@@ -13,3 +13,11 @@ export function oneOf<T extends string>(
   }
   return match
 }
+
+// For a statement that returns a row whenever it succeeds, such as an INSERT
+// ... RETURNING: no row means the driver and the SQL disagree.
+export function onlyRow<T>(rows: readonly T[]): T {
+  const [row] = rows
+  if (row === undefined) throw new Error("the statement returned no row")
+  return row
+}

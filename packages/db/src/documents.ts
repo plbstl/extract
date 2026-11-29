@@ -2,7 +2,7 @@ import { VERSION_STATUSES, type DocumentType } from "@workspace/core"
 import type { VersionStatusView } from "@workspace/core/api"
 
 import { db } from "./prisma/db.ts"
-import { oneOf } from "./rows.ts"
+import { oneOf, onlyRow } from "./rows.ts"
 
 export type VersionRef = {
   id: string
@@ -40,21 +40,25 @@ export async function createDocument(
   input: { type: DocumentType; title: string } & NewPdf
 ): Promise<VersionRef> {
   return db.transaction(async (tx) => {
-    const [doc] = await tx.query(
-      tx.raw
-        .sql`INSERT INTO documents (type, title) VALUES (${input.type}, ${input.title}) RETURNING id`
-        .returnsRow({ id: "pg/text@1" })
-        .build()
+    const doc = onlyRow(
+      await tx.query(
+        tx.raw
+          .sql`INSERT INTO documents (type, title) VALUES (${input.type}, ${input.title}) RETURNING id`
+          .returnsRow({ id: "pg/text@1" })
+          .build()
+      )
     )
-    const [version] = await tx.query(
-      tx.raw.sql`
+    const version = onlyRow(
+      await tx.query(
+        tx.raw.sql`
         INSERT INTO versions (document_id, number, status, pdf, sha256)
-        VALUES (${doc!.id}, 1, 'queued', ${input.pdf}, ${input.sha256})
+        VALUES (${doc.id}, 1, 'queued', ${input.pdf}, ${input.sha256})
         RETURNING id, document_id, number, status, attempt`
-        .returnsRow(versionRow)
-        .build()
+          .returnsRow(versionRow)
+          .build()
+      )
     )
-    return toRef(version!)
+    return toRef(version)
   })
 }
 
@@ -129,16 +133,18 @@ export async function addVersion(
         .affectedCount()
         .build()
     )
-    const [version] = await tx.query(
-      tx.raw.sql`
+    const version = onlyRow(
+      await tx.query(
+        tx.raw.sql`
         INSERT INTO versions (document_id, number, status, pdf, sha256)
         VALUES (${documentId}, ${number}, 'queued',
                 ${input.pdf}, ${input.sha256})
         RETURNING id, document_id, number, status, attempt`
-        .returnsRow(versionRow)
-        .build()
+          .returnsRow(versionRow)
+          .build()
+      )
     )
-    return { duplicate: false, version: toRef(version!) }
+    return { duplicate: false, version: toRef(version) }
   })
 }
 

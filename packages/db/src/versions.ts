@@ -214,23 +214,19 @@ export async function commitExtraction(
                   },
           }))
 
-    const decisions = decideCarryOver(version.text, values, previous)
-    const rows = values.map((value, i) => {
-      const decision = decisions[i]!
-      return {
-        field: value.field,
-        type: value.type,
-        value: value.value,
-        quote: value.quote,
-        gap_reason: value.gapReason,
-        previous_value_id: decision.previousValueId,
-        change: decision.change,
-        carry_review_id: decision.carry?.id ?? null,
-        carry_action: decision.carry?.action ?? null,
-        carry_value: decision.carry?.value ?? null,
-        carry_note: decision.carry?.note ?? null,
-      }
-    })
+    const rows = decideCarryOver(version.text, values, previous).map((v) => ({
+      field: v.field,
+      type: v.type,
+      value: v.value,
+      quote: v.quote,
+      gap_reason: v.gapReason,
+      previous_value_id: v.previousValueId,
+      change: v.change,
+      carry_review_id: v.carry?.id ?? null,
+      carry_action: v.carry?.action ?? null,
+      carry_value: v.carry?.value ?? null,
+      carry_note: v.carry?.note ?? null,
+    }))
     // One statement: the values and the reviews they carry over land together.
     await tx.execute(
       tx.raw.sql`
