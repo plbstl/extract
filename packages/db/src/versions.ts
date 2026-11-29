@@ -66,7 +66,8 @@ export async function claim(
         })
         .build()
     )
-    if (!row) return null
+    // Throwing rolls the claim back, so the version stays queued.
+    if (!row) throw new Error(`claimed version ${versionId} has no row`)
     await tx.execute(
       tx.raw.sql`
         INSERT INTO extraction_attempts (version_id, attempt, model, outcome)
